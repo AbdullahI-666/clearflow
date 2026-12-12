@@ -260,6 +260,8 @@ export const create = async (clientId: string, data: any) => {
       type: 'NewRequest',
       title: 'New Service Request Created',
       message: `${clientName} submitted request ${code} (${cat.name}): "${data.description || 'Facility service request'}".`,
+      link: `/work-orders/${code}`,
+      sendEmail: true,
       metadata: {
         workOrderId: createdId,
         workOrderCode: code,
@@ -570,14 +572,16 @@ export const updateStatus = async (
 
   // Automated Notifications based on status change
   try {
+    const woLink = `/work-orders/${woCode}`;
     if (status === 'InProgress') {
-      // Notify Client and Admin that field team has started working
       await notifService.create({
         userId: clientId,
         workOrderId: targetWo._id.toString(),
         type: 'StatusUpdate',
         title: 'Technician Started Work',
         message: `Field technicians have started working on request ${woCode}. Live status updated to In Progress.`,
+        link: woLink,
+        sendEmail: true,
         metadata: { workOrderId: targetWo._id.toString(), workOrderCode: woCode, status: 'InProgress' },
       });
 
@@ -587,17 +591,24 @@ export const updateStatus = async (
         type: 'StatusUpdate',
         title: 'Work Order In Progress',
         message: `Technician has begun service work on ${woCode}.`,
+        link: woLink,
         metadata: { workOrderId: targetWo._id.toString(), workOrderCode: woCode, status: 'InProgress' },
       });
-    } else if (status === 'Closed') {
-      // Notify Admin and Client when job is marked completed
+    } else if (status === 'Closed' || status === 'Completed') {
       await notifService.create({
         userId: clientId,
         workOrderId: targetWo._id.toString(),
         type: 'JobCompleted',
-        title: 'Service Completed',
-        message: `Service request ${woCode} has been completed and closed. Thank you for using ClearFlow!`,
-        metadata: { workOrderId: targetWo._id.toString(), workOrderCode: woCode },
+        title: 'Service Completed — Report & Invoice Ready',
+        message: `Service request ${woCode} has been completed and closed. Your completion report and invoice are ready.`,
+        link: `/reports/${woCode}`,
+        sendEmail: true,
+        metadata: {
+          workOrderId: targetWo._id.toString(),
+          workOrderCode: woCode,
+          reportUrl: `/api/reports/${woCode}/pdf`,
+          invoiceUrl: `/api/reports/${woCode}/invoice`,
+        },
       });
 
       await notifService.create({
@@ -606,7 +617,19 @@ export const updateStatus = async (
         type: 'JobCompleted',
         title: 'Work Order Completed & Closed',
         message: `Work order ${woCode} has been officially completed and closed.`,
+        link: woLink,
         metadata: { workOrderId: targetWo._id.toString(), workOrderCode: woCode },
+      });
+    } else {
+      await notifService.create({
+        userId: clientId,
+        workOrderId: targetWo._id.toString(),
+        type: 'StatusUpdate',
+        title: `Work Order Status Updated: ${status}`,
+        message: `Your service request ${woCode} status changed to ${status}.`,
+        link: woLink,
+        sendEmail: true,
+        metadata: { workOrderId: targetWo._id.toString(), workOrderCode: woCode, status },
       });
     }
   } catch (e) {
@@ -1045,7 +1068,7 @@ export const uploadBeforeImage = async (
     progressStage: targetWo.progressStage,
   });
 
-  // Notify Admin when field team uploads before-repair image
+  // Notify Admin and Client when before-repair image is uploaded
   try {
     await notifService.create({
       roles: ['Admin'],
@@ -1053,8 +1076,21 @@ export const uploadBeforeImage = async (
       type: 'BeforePhotoUploaded',
       title: 'Before-Repair Photo Uploaded',
       message: `Initial inspection photo attached to request ${woCode}. Stored against request record.`,
+      link: `/work-orders/${woCode}`,
       metadata: { workOrderId: targetWo._id.toString(), workOrderCode: woCode, beforeImageUrl: targetWo.beforeImageUrl },
     });
+    const beforeClientId = targetWo.clientId?._id || targetWo.clientId;
+    if (beforeClientId) {
+      await notifService.create({
+        userId: beforeClientId,
+        workOrderId: targetWo._id.toString(),
+        type: 'BeforePhotoUploaded',
+        title: 'Before-Service Photo Recorded',
+        message: `Initial inspection photo for request ${woCode} has been uploaded.`,
+        link: `/work-orders/${woCode}`,
+        metadata: { workOrderId: targetWo._id.toString(), workOrderCode: woCode, beforeImageUrl: targetWo.beforeImageUrl },
+      });
+    }
   } catch (e) {
     console.error('Failed to notify admin of before photo:', e);
   }
@@ -1143,15 +1179,17 @@ export const uploadAfterImage = async (
     progressStage: targetWo.progressStage,
   });
 
-  // Automated notifications for AI Testing completion
+  // Automated notifications for AI Testing completion (Client, Admin, and FieldTeam)
   try {
-    // 1. Notify Admin Portal
+    const woLink = `/work-orders/${woCode}`;
     await notifService.create({
       roles: ['Admin'],
       workOrderId: targetWo._id.toString(),
       type: 'AiInspectionCompleted',
       title: `AI Inspection Completed (${confPct}%)`,
       message: `AI verification for ${woCode}: ${result} (${confPct}% model confidence, ${cleanPct}% repair improvement).`,
+      link: woLink,
+      sendEmail: true,
       metadata: {
         workOrderId: targetWo._id.toString(),
         workOrderCode: woCode,
@@ -1162,13 +1200,32 @@ export const uploadAfterImage = async (
       },
     });
 
-    // 2. Notify Field Team Portal
+    const beforeClientId = targetWo.clientId?._id || targetWo.clientId;
+    if (beforeClientId) {
+      await notifService.create({
+        userId: beforeClientId,
+        workOrderId: targetWo._id.toString(),
+        type: 'AiInspectionCompleted',
+        title: `After-Service Photos & AI Verification: ${result}`,
+        message: `After-service photos uploaded for ${woCode}. AI quality check: ${result} (${confPct}% confidence).`,
+        link: woLink,
+        sendEmail: true,
+        metadata: {
+          workOrderId: targetWo._id.toString(),
+          workOrderCode: woCode,
+          result,
+          confidenceScore: confidence,
+        },
+      });
+    }
+
     await notifService.create({
       roles: ['FieldTeam'],
       workOrderId: targetWo._id.toString(),
       type: 'AiInspectionCompleted',
       title: `AI Inspection Results: ${result}`,
       message: `Quality report generated for ${woCode}: ${confPct}% confidence score, ${cleanPct}% restoration.`,
+      link: woLink,
       metadata: {
         workOrderId: targetWo._id.toString(),
         workOrderCode: woCode,
