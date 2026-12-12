@@ -15,6 +15,21 @@ import { SocialAuthButtons } from './SocialAuthButtons';
 import { SocialAuthModal } from './SocialAuthModal';
 import { TermsAndPrivacyModal } from './TermsAndPrivacyModal';
 import { initiateGoogleOAuth, initiateAppleOAuth } from '../services/oauth.service';
+import {
+  type FieldErrorMap,
+  validateCnicClient,
+  validateImageFileClient,
+  validatePkMobileClient,
+} from '../utils/fieldTeamValidation';
+
+const FIELD_SERVICE_CATEGORIES = [
+  'Cleaning',
+  'Maintenance',
+  'Electrical',
+  'Plumbing',
+  'Pest Control',
+  'Waste Collection',
+];
 
 const REGISTER_THEMES = {
   FieldTeam: {
@@ -98,6 +113,20 @@ export const RegisterForm = () => {
   const [isRegistered, setIsRegistered] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [cnic, setCnic] = useState('');
+  const [phone, setPhone] = useState('');
+  const [city, setCity] = useState('');
+  const [serviceCategories, setServiceCategories] = useState<string[]>([]);
+  const [cnicFrontFile, setCnicFrontFile] = useState<File | null>(null);
+  const [cnicBackFile, setCnicBackFile] = useState<File | null>(null);
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
+  const [experienceYears, setExperienceYears] = useState('');
+  const [address, setAddress] = useState('');
+  const [emergencyContactName, setEmergencyContactName] = useState('');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
+  const [applicantNote, setApplicantNote] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
+  const [pendingApprovalSubmitted, setPendingApprovalSubmitted] = useState(false);
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
   const [socialModalProvider, setSocialModalProvider] = useState<'google' | 'apple'>('google');
@@ -170,11 +199,123 @@ export const RegisterForm = () => {
     mouseY.set(0);
   };
 
+  const toggleCategory = (cat: string) => {
+    setServiceCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
 
-    // Form Validations
+    if (role === 'FieldTeam') {
+      const nextErrors: FieldErrorMap = {};
+      if (!/^[A-Za-z.\- ]{3,60}$/.test(name.trim())) {
+        nextErrors.name = 'Full name must be 3 to 60 characters (letters, spaces, dots, hyphens).';
+      }
+      const cnicErr = validateCnicClient(cnic);
+      if (cnicErr) nextErrors.cnic = cnicErr;
+      const phoneErr = validatePkMobileClient(phone);
+      if (phoneErr) nextErrors.phone = phoneErr;
+      if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        nextErrors.email = 'Please provide a valid email address.';
+      }
+      if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(password)) {
+        nextErrors.password = 'Password must be at least 8 characters with a letter and a number.';
+      }
+      if (confirmPassword !== password) {
+        nextErrors.confirmPassword = 'Passwords do not match.';
+      }
+      if (serviceCategories.length === 0) {
+        nextErrors.serviceCategories = 'Select at least one service category.';
+      }
+      if (!city.trim() || city.trim().length < 2) {
+        nextErrors.city = 'City / working area is required.';
+      }
+      const frontErr = validateImageFileClient(cnicFrontFile, 'CNIC front photo', true);
+      if (frontErr) nextErrors.cnicFront = frontErr;
+      const backErr = validateImageFileClient(cnicBackFile, 'CNIC back photo', false);
+      if (backErr) nextErrors.cnicBack = backErr;
+      const profErr = validateImageFileClient(profilePhotoFile, 'Profile photo', false);
+      if (profErr) nextErrors.profilePhoto = profErr;
+      if (experienceYears.trim() !== '') {
+        if (!/^\d+$/.test(experienceYears.trim()) || Number(experienceYears) < 0 || Number(experienceYears) > 50) {
+          nextErrors.experienceYears = 'Experience must be a whole number between 0 and 50.';
+        }
+      }
+      if (address.trim().length > 200) {
+        nextErrors.address = 'Home address must be 200 characters or fewer.';
+      }
+      if (emergencyContactPhone.trim() !== '') {
+        const emErr = validatePkMobileClient(emergencyContactPhone);
+        if (emErr) nextErrors.emergencyContactPhone = emErr;
+      }
+      if (applicantNote.trim().length > 300) {
+        nextErrors.note = 'Note must be 300 characters or fewer.';
+      }
+      if (!acceptedTerms) {
+        nextErrors.consent = 'Please confirm the information is correct and agree to verification.';
+      }
+
+      if (Object.keys(nextErrors).length > 0) {
+        setFieldErrors(nextErrors);
+        setError(Object.values(nextErrors)[0]);
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const fd = new FormData();
+        fd.append('role', 'FieldTeam');
+        fd.append('name', name.trim());
+        fd.append('cnic', cnic.trim());
+        fd.append('phone', phone.trim());
+        fd.append('email', email.trim().toLowerCase());
+        fd.append('password', password);
+        fd.append('confirmPassword', confirmPassword);
+        fd.append('serviceCategories', JSON.stringify(serviceCategories));
+        fd.append('city', city.trim());
+        fd.append('consent', 'true');
+        if (cnicFrontFile) fd.append('cnicFront', cnicFrontFile);
+        if (cnicBackFile) fd.append('cnicBack', cnicBackFile);
+        if (profilePhotoFile) fd.append('profilePhoto', profilePhotoFile);
+        if (experienceYears.trim()) fd.append('experienceYears', experienceYears.trim());
+        if (address.trim()) fd.append('address', address.trim());
+        if (emergencyContactName.trim()) fd.append('emergencyContactName', emergencyContactName.trim());
+        if (emergencyContactPhone.trim()) fd.append('emergencyContactPhone', emergencyContactPhone.trim());
+        if (applicantNote.trim()) fd.append('note', applicantNote.trim());
+
+        const response = await apiClient.post(ENDPOINTS.AUTH.REGISTER, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        if (response.data?.success) {
+          setRegisteredEmail(email.trim().toLowerCase());
+          setPendingApprovalSubmitted(true);
+          toast.success('Registration submitted for administrator approval.');
+        } else {
+          setError(response.data?.message || 'Registration failed');
+        }
+      } catch (err: any) {
+        const apiErrors = err.response?.data?.errors;
+        if (Array.isArray(apiErrors) && apiErrors.length > 0) {
+          const map: FieldErrorMap = {};
+          for (const eItem of apiErrors) {
+            if (eItem.field) map[eItem.field] = eItem.message || eItem.msg;
+          }
+          setFieldErrors(map);
+          setError(apiErrors.map((eItem: any) => eItem.message || eItem.msg).join('. '));
+        } else {
+          setError(err.response?.data?.message || 'Registration failed. Please check your details.');
+        }
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    // Client registration (unchanged)
     if (!name.trim()) {
       setError('Please enter your full name');
       return;
@@ -216,7 +357,7 @@ export const RegisterForm = () => {
       if (response.data?.success) {
         const regEmail = email.trim().toLowerCase();
         setRegisteredEmail(regEmail);
-        const chosenRole = role === 'FieldTeam' ? 'fieldteam' : 'client';
+        const chosenRole = 'client';
         try {
           localStorage.setItem('cf_preferred_role', chosenRole);
         } catch (e) {}
@@ -236,7 +377,7 @@ export const RegisterForm = () => {
       let msg = '';
 
       if (err.response?.data?.errors && Array.isArray(err.response.data.errors) && err.response.data.errors.length > 0) {
-        msg = err.response.data.errors.map((e: any) => e.msg).join('. ');
+        msg = err.response.data.errors.map((e: any) => e.msg || e.message).join('. ');
       } else if (err.response?.data?.message) {
         msg = err.response.data.message;
       }
@@ -333,7 +474,7 @@ export const RegisterForm = () => {
   }
 
   return (
-    <div data-auth-page="true" className={cn("fixed inset-0 w-full min-h-[100dvh] overflow-hidden flex items-center justify-center p-2 sm:p-3 md:p-4 transition-colors duration-500 select-none", currentTheme.bgPage)}>
+    <div data-auth-page="true" className={cn("fixed inset-0 w-full min-h-[100dvh] overflow-y-auto flex items-center justify-center p-2 sm:p-3 md:p-4 transition-colors duration-500 select-none", currentTheme.bgPage)}>
       {/* Interactive WebGL Aurora Role-Themed Shader Background */}
       <ShaderBackground role={currentTheme.shaderRole} className="absolute inset-0 z-0 pointer-events-auto opacity-90 transition-opacity duration-500" />
 
@@ -349,7 +490,7 @@ export const RegisterForm = () => {
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-[455px] relative z-10 my-auto"
+        className={cn("w-full relative z-10 my-auto", role === 'FieldTeam' ? "max-w-[560px]" : "max-w-[455px]")}
         style={{ perspective: 1600 }}
       >
         <motion.div
@@ -417,6 +558,24 @@ export const RegisterForm = () => {
                 )}
               </AnimatePresence>
 
+              {pendingApprovalSubmitted ? (
+                <div className="py-6 text-center space-y-4">
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center">
+                    <CheckCircle2 className="w-8 h-8 text-amber-400" />
+                  </div>
+                  <h2 className="text-lg font-bold text-white">Registration Submitted for Approval</h2>
+                  <p className="text-xs text-white/75 leading-relaxed">
+                    Thank you! Your field team application for <span className="font-semibold text-amber-300">{registeredEmail}</span> is now <span className="font-semibold">pending administrator review</span>. You will receive an email once approved.
+                  </p>
+                  <Link
+                    to="/login?role=fieldteam"
+                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold transition-colors"
+                  >
+                    Go to Field Team Sign In
+                  </Link>
+                </div>
+              ) : (
+              <>
               {/* Registration Form */}
               <form onSubmit={handleSubmit} autoComplete="off" className="space-y-1 sm:space-y-1.5">
                 {/* Deflect browser credential autofill so registration starts completely blank */}
@@ -582,6 +741,172 @@ export const RegisterForm = () => {
                   </div>
                 </div>
 
+                {role === 'FieldTeam' && (
+                  <div className="space-y-2.5 pt-1 border-t border-white/10">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[11px] font-semibold text-white/80 block mb-0.5">CNIC Number *</label>
+                        <input
+                          type="text"
+                          placeholder="35202-1234567-1"
+                          value={cnic}
+                          onChange={(e) => setCnic(e.target.value)}
+                          className="w-full h-8.5 px-2.5 rounded-lg bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-white/35"
+                        />
+                        {fieldErrors.cnic && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.cnic}</p>}
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-white/80 block mb-0.5">Mobile Number *</label>
+                        <input
+                          type="text"
+                          placeholder="0300-1234567"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          className="w-full h-8.5 px-2.5 rounded-lg bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-white/35"
+                        />
+                        {fieldErrors.phone && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.phone}</p>}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-semibold text-white/80 block mb-0.5">City / Working Area *</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Lahore - Gulberg"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="w-full h-8.5 px-2.5 rounded-lg bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-white/35"
+                      />
+                      {fieldErrors.city && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.city}</p>}
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-semibold text-white/80 block mb-1">Service Categories (Skills) *</label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {FIELD_SERVICE_CATEGORIES.map((cat) => {
+                          const active = serviceCategories.includes(cat);
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => toggleCategory(cat)}
+                              className={cn(
+                                'px-2 py-1 rounded-md text-[10.5px] font-semibold border transition-colors',
+                                active
+                                  ? 'bg-amber-500/30 border-amber-400 text-amber-200'
+                                  : 'bg-white/5 border-white/15 text-white/70 hover:bg-white/10'
+                              )}
+                            >
+                              {cat}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {fieldErrors.serviceCategories && (
+                        <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.serviceCategories}</p>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[10.5px] font-semibold text-white/80 block mb-0.5">CNIC Front (JPG/PNG) *</label>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png"
+                          onChange={(e) => setCnicFrontFile(e.target.files?.[0] || null)}
+                          className="w-full text-[10px] text-white/75 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-amber-500/30 file:text-amber-200"
+                        />
+                        {fieldErrors.cnicFront && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.cnicFront}</p>}
+                      </div>
+                      <div>
+                        <label className="text-[10.5px] font-semibold text-white/65 block mb-0.5">CNIC Back (Optional)</label>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png"
+                          onChange={(e) => setCnicBackFile(e.target.files?.[0] || null)}
+                          className="w-full text-[10px] text-white/75 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-white/10 file:text-white/80"
+                        />
+                        {fieldErrors.cnicBack && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.cnicBack}</p>}
+                      </div>
+                      <div>
+                        <label className="text-[10.5px] font-semibold text-white/65 block mb-0.5">Profile Photo (Optional)</label>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png"
+                          onChange={(e) => setProfilePhotoFile(e.target.files?.[0] || null)}
+                          className="w-full text-[10px] text-white/75 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-white/10 file:text-white/80"
+                        />
+                        {fieldErrors.profilePhoto && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.profilePhoto}</p>}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10.5px] font-semibold text-white/65 block mb-0.5">Years of Experience (0-50)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={50}
+                          placeholder="e.g. 3"
+                          value={experienceYears}
+                          onChange={(e) => setExperienceYears(e.target.value)}
+                          className="w-full h-8 px-2.5 rounded-lg bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-white/35"
+                        />
+                        {fieldErrors.experienceYears && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.experienceYears}</p>}
+                      </div>
+                      <div>
+                        <label className="text-[10.5px] font-semibold text-white/65 block mb-0.5">Home Address (Optional)</label>
+                        <input
+                          type="text"
+                          maxLength={200}
+                          placeholder="House / Street / Area"
+                          value={address}
+                          onChange={(e) => setAddress(e.target.value)}
+                          className="w-full h-8 px-2.5 rounded-lg bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-white/35"
+                        />
+                        {fieldErrors.address && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.address}</p>}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10.5px] font-semibold text-white/65 block mb-0.5">Emergency Contact Name</label>
+                        <input
+                          type="text"
+                          placeholder="Optional"
+                          value={emergencyContactName}
+                          onChange={(e) => setEmergencyContactName(e.target.value)}
+                          className="w-full h-8 px-2.5 rounded-lg bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-white/35"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10.5px] font-semibold text-white/65 block mb-0.5">Emergency Contact Mobile</label>
+                        <input
+                          type="text"
+                          placeholder="03XX-XXXXXXX (Optional)"
+                          value={emergencyContactPhone}
+                          onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                          className="w-full h-8 px-2.5 rounded-lg bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-white/35"
+                        />
+                        {fieldErrors.emergencyContactPhone && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.emergencyContactPhone}</p>}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[10.5px] font-semibold text-white/65 block mb-0.5">Note to Administrator (Optional)</label>
+                      <input
+                        type="text"
+                        maxLength={300}
+                        placeholder="Short note (max 300 chars)"
+                        value={applicantNote}
+                        onChange={(e) => setApplicantNote(e.target.value)}
+                        className="w-full h-8 px-2.5 rounded-lg bg-white/[0.06] border border-white/15 text-xs text-white placeholder:text-white/35"
+                      />
+                      {fieldErrors.note && <p className="text-[10px] text-rose-400 mt-0.5">{fieldErrors.note}</p>}
+                    </div>
+                  </div>
+                )}
+
                 {/* Terms & Privacy Policy Agreement Checkbox */}
                 <div className="flex items-center space-x-2 pt-0.5">
                   <div className="relative flex items-center">
@@ -622,8 +947,10 @@ export const RegisterForm = () => {
                     >
                       Terms & Privacy Policy
                     </button>
+                    {role === 'FieldTeam' && ' — I confirm the information is correct and agree to verification'}
                   </label>
                 </div>
+                {fieldErrors.consent && <p className="text-[10px] text-rose-400">{fieldErrors.consent}</p>}
 
                 {/* Submit Button */}
                 <motion.button
@@ -681,6 +1008,8 @@ export const RegisterForm = () => {
                   <span className={cn("absolute bottom-0 left-0 w-0 h-[1.5px] group-hover/signin:w-full transition-all duration-300", currentTheme.linkUnderline)} />
                 </Link>
               </motion.p>
+              </>
+              )}
             </div>
           </div>
         </motion.div>

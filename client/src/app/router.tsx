@@ -28,6 +28,7 @@ import { WorkOrderDetail } from '../features/work-orders/components/WorkOrderDet
 
 // Admin Domain Components
 import { CategoryManagement } from '../features/categories/components/CategoryManagement';
+import { FieldTeamRegistrationsPage } from '../features/admin/components/FieldTeamRegistrationsPage';
 import { InvoiceManagement } from '../features/invoices/components/InvoiceManagement';
 import { OperationsManagement } from '../features/operations/components/OperationsManagement';
 import { LiveTrackingMap } from '../features/tracking/components/LiveTrackingMap';
@@ -160,6 +161,7 @@ const router = createBrowserRouter([
               { path: '/teams', element: <Navigate to="/operations" replace /> },
               { path: '/admin/dashboard', element: <Navigate to="/dashboard" replace /> },
               { path: '/admin/operations', element: <OperationsManagement /> },
+              { path: '/admin/field-team-registrations', element: <FieldTeamRegistrationsPage /> },
               { path: '/admin/map', element: <LiveTrackingMap /> },
               { path: '/admin/work-orders', element: <WorkOrderList /> },
               { path: '/admin/teams', element: <Navigate to="/operations" replace /> },
