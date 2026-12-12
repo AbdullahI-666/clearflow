@@ -56,6 +56,7 @@ export const ENDPOINTS = {
   },
   NOTIFICATIONS: {
     BASE: '/notifications',
+    UNREAD_COUNT: '/notifications/unread-count',
     MARK_READ: (id: string) => `/notifications/${id}/read`,
     MARK_ALL_READ: '/notifications/read-all',
     DELETE: (id: string) => `/notifications/${id}`,
@@ -73,6 +74,15 @@ export const ENDPOINTS = {
     BASE: '/invoices',
     BY_ID: (id: string) => `/invoices/${id}`,
     PDF: (id: string) => `/invoices/${id}/pdf`,
+  },
+  ADMIN_FIELD_TEAM: {
+    LIST: '/admin/field-team-registrations',
+    PENDING_COUNT: '/admin/field-team-registrations/pending-count',
+    DETAIL: (id: string) => `/admin/field-team-registrations/${encodeURIComponent(id)}`,
+    FILE: (id: string, type: 'front' | 'back' | 'profile') =>
+      `/admin/field-team-registrations/${encodeURIComponent(id)}/files/${type}`,
+    APPROVE: (id: string) => `/admin/field-team-registrations/${encodeURIComponent(id)}/approve`,
+    REJECT: (id: string) => `/admin/field-team-registrations/${encodeURIComponent(id)}/reject`,
   },
   USERS: {
     BASE: '/users',

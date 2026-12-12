@@ -85,22 +85,13 @@ export const NotificationList = () => {
     try {
       const res = await apiClient.get(ENDPOINTS.NOTIFICATIONS.BASE);
       if (res.data?.success && Array.isArray(res.data?.data)) {
-        const isAllMarked = localStorage.getItem('clearflow_all_notifications_read') === 'true';
-        const deletedSet = getDeletedNotifIds();
-        let readSet = new Set<string>();
-        try {
-          const raw = localStorage.getItem("clearflow_read_notifications");
-          readSet = new Set(raw ? JSON.parse(raw) : []);
-        } catch (_) {}
-
-        const activeList = res.data.data
-          .filter((n: any) => !deletedSet.has(n._id || n.id))
-          .map((n: any) => ({
-            ...n,
-            title: cleanFieldTeamText(n.title),
-            message: cleanFieldTeamText(n.message),
-            isRead: isAllMarked || readSet.has(n._id || n.id) || Boolean(n.isRead ?? n.is_read)
-          }));
+        const activeList = res.data.data.map((n: any) => ({
+          ...n,
+          link: n.link || n.metadata?.link,
+          title: cleanFieldTeamText(n.title),
+          message: cleanFieldTeamText(n.message),
+          isRead: Boolean(n.isRead ?? n.is_read)
+        }));
         setNotifications(activeList);
       }
     } catch (e) {
@@ -112,12 +103,12 @@ export const NotificationList = () => {
 
   useEffect(() => {
     fetchNotifs();
+    const timer = setInterval(fetchNotifs, 20000);
 
     const socket = socketClient.getSocket();
     if (socket) {
       const handleNewNotification = (newNotif: any) => {
         if (!newNotif) return;
-        localStorage.removeItem('clearflow_all_notifications_read');
         const sanitized = {
           ...newNotif,
           title: cleanFieldTeamText(newNotif.title),
@@ -132,15 +123,16 @@ export const NotificationList = () => {
       socket.on('notification:new', handleNewNotification);
       return () => {
         socket.off('notification:new', handleNewNotification);
+        clearInterval(timer);
       };
     }
+    return () => clearInterval(timer);
   }, []);
 
   const handleMarkAllRead = async () => {
     try {
       await apiClient.patch(ENDPOINTS.NOTIFICATIONS.MARK_ALL_READ);
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true, is_read: true })));
-      localStorage.setItem('clearflow_all_notifications_read', 'true');
       window.dispatchEvent(new CustomEvent('clearflow:notifications-read-all'));
       toast.success('All notifications marked as read');
     } catch (e) {
@@ -154,18 +146,15 @@ export const NotificationList = () => {
       if (!n.isRead && notifId) {
         await apiClient.patch(ENDPOINTS.NOTIFICATIONS.MARK_READ(notifId));
         setNotifications(prev => prev.map(item => (item._id === notifId || item.id === notifId) ? { ...item, isRead: true, is_read: true } : item));
-        try {
-          const raw = localStorage.getItem("clearflow_read_notifications");
-          const set = new Set(raw ? JSON.parse(raw) : []);
-          set.add(notifId);
-          localStorage.setItem("clearflow_read_notifications", JSON.stringify(Array.from(set)));
-        } catch (_) {}
         window.dispatchEvent(new CustomEvent('clearflow:notification-read', { detail: { id: notifId } }));
       }
       const { woCode } = getNotificationDetails(n);
       const isInvoiceType = n.type === 'InvoiceIssued' || n.type === 'PaymentReceived' || n.metadata?.invoiceId;
+      const targetLink = n.link || n.metadata?.link;
 
-      if (isInvoiceType && theme.role === 'admin') {
+      if (targetLink) {
+        navigate(targetLink);
+      } else if (isInvoiceType && theme.role === 'admin') {
         navigate('/invoices');
       } else if (woCode) {
         navigate(`/work-orders/${woCode}`);
@@ -180,9 +169,6 @@ export const NotificationList = () => {
     const notifId = n._id || n.id;
     setNotifications(prev => prev.filter(item => (item._id || item.id) !== notifId));
     try {
-      const deleted = getDeletedNotifIds();
-      if (notifId) deleted.add(notifId);
-      localStorage.setItem('clearflow_deleted_notification_ids', JSON.stringify(Array.from(deleted)));
       await apiClient.delete(ENDPOINTS.NOTIFICATIONS.DELETE(notifId)).catch(() => null);
     } catch (_) {}
     window.dispatchEvent(new CustomEvent('clearflow:notification-deleted', { detail: { id: notifId } }));

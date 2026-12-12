@@ -63,6 +63,7 @@ export interface NotificationItem {
   isRead: boolean
   isArchived?: boolean
   type?: string
+  link?: string
   workOrderId?: string
   author?: string
   clientName?: string
@@ -178,25 +179,14 @@ export function VercelNotificationPopover() {
 
   const [notifications, setNotifications] = React.useState<NotificationItem[]>([])
 
-  // Load notifications from backend or fallback to initial facility list
+  // Load notifications from backend (authoritative per logged-in user)
   const fetchNotifications = React.useCallback(async () => {
     try {
-      const isAllMarked = localStorage.getItem("clearflow_all_notifications_read") === "true"
-      let readSet = new Set<string>()
-      try {
-        const raw = localStorage.getItem("clearflow_read_notifications")
-        readSet = new Set(raw ? JSON.parse(raw) : [])
-      } catch (_) {}
-
       const res = await apiClient.get(ENDPOINTS.NOTIFICATIONS.BASE)
-      const deletedSet = getDeletedNotifIds()
-      if (res.data?.success && Array.isArray(res.data?.data) && res.data.data.length > 0) {
-        const mapped: NotificationItem[] = res.data.data
-          .filter((n: any) => !deletedSet.has(n._id || n.id))
-          .map((n: any, idx: number) => {
+      if (res.data?.success && Array.isArray(res.data?.data)) {
+        const mapped: NotificationItem[] = res.data.data.map((n: any, idx: number) => {
           const id = n._id || n.id || `notif-api-${idx}`
-          const isReadServer = Boolean(n.isRead !== undefined ? n.isRead : n.is_read)
-          const isRead = isAllMarked || readSet.has(id) || isReadServer
+          const isRead = Boolean(n.isRead !== undefined ? n.isRead : n.is_read)
           const { woCode, clientName, workerName } = getNotificationDetails(n)
           return {
             id,
@@ -207,6 +197,7 @@ export function VercelNotificationPopover() {
             isRead,
             isArchived: false,
             type: n.type || "StatusUpdate",
+            link: n.link || n.metadata?.link,
             workOrderId: woCode,
             workOrderCode: woCode,
             clientName,
@@ -215,33 +206,9 @@ export function VercelNotificationPopover() {
           }
         })
         setNotifications(mapped)
-      } else {
-        setNotifications(
-          DEFAULT_FACILITY_NOTIFICATIONS
-            .filter((n) => !deletedSet.has(n.id))
-            .map((n) => ({
-              ...n,
-              isRead: isAllMarked || readSet.has(n.id) || n.isRead,
-            }))
-        )
       }
     } catch {
-      const isAllMarked = localStorage.getItem("clearflow_all_notifications_read") === "true"
-      const deletedSet = getDeletedNotifIds()
-      let readSet = new Set<string>()
-      try {
-        const raw = localStorage.getItem("clearflow_read_notifications")
-        readSet = new Set(raw ? JSON.parse(raw) : [])
-      } catch (_) {}
-
-      setNotifications(
-        DEFAULT_FACILITY_NOTIFICATIONS
-          .filter((n) => !deletedSet.has(n.id))
-          .map((n) => ({
-            ...n,
-            isRead: isAllMarked || readSet.has(n.id) || n.isRead,
-          }))
-      )
+      // Keep current state on transient network error
     }
   }, [])
 
@@ -255,22 +222,26 @@ export function VercelNotificationPopover() {
     if (socket) {
       const handleNewNotification = (newNotif: any) => {
         if (!newNotif) return
-        localStorage.removeItem("clearflow_all_notifications_read")
-        setNotifications((prev) => [
-          {
-            id: newNotif._id || `notif-socket-${Date.now()}`,
-            title: cleanFieldTeamText(newNotif.title || "New notification"),
-            message: cleanFieldTeamText(newNotif.message || ""),
-            timeAgo: "just now",
-            timestamp: new Date(),
-            isRead: false,
-            isArchived: false,
-            type: newNotif.type || "StatusUpdate",
-            workOrderId: newNotif.workOrderCode || newNotif.metadata?.workOrderCode || newNotif.workOrderId || newNotif.metadata?.workOrderId,
-            author: "Operations",
-          },
-          ...prev,
-        ])
+        const incomingId = newNotif._id || newNotif.id || `notif-socket-${Date.now()}`
+        setNotifications((prev) => {
+          if (prev.some((n) => n.id === incomingId)) return prev
+          return [
+            {
+              id: incomingId,
+              title: cleanFieldTeamText(newNotif.title || "New notification"),
+              message: cleanFieldTeamText(newNotif.message || ""),
+              timeAgo: "just now",
+              timestamp: new Date(),
+              isRead: false,
+              isArchived: false,
+              type: newNotif.type || "StatusUpdate",
+              link: newNotif.link || newNotif.metadata?.link,
+              workOrderId: newNotif.workOrderCode || newNotif.metadata?.workOrderCode || newNotif.workOrderId || newNotif.metadata?.workOrderId,
+              author: "Operations",
+            },
+            ...prev,
+          ]
+        })
 
         // Trigger real-time right popup notification
         triggerPopupNotification({
@@ -317,38 +288,25 @@ export function VercelNotificationPopover() {
   }, [])
 
   const markAsRead = React.useCallback(async (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+    )
     try {
       if (id && !id.startsWith("notif-api-") && !id.startsWith("notif-socket-")) {
         await apiClient.patch(ENDPOINTS.NOTIFICATIONS.MARK_READ(id))
       }
     } catch (_) {}
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-    )
-    try {
-      const raw = localStorage.getItem("clearflow_read_notifications")
-      const set = new Set(raw ? JSON.parse(raw) : [])
-      set.add(id)
-      localStorage.setItem("clearflow_read_notifications", JSON.stringify(Array.from(set)))
-    } catch (_) {}
     window.dispatchEvent(new CustomEvent("clearflow:notification-read", { detail: { id } }))
   }, [])
 
   const markAllAsRead = React.useCallback(async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
     try {
       await apiClient.patch(ENDPOINTS.NOTIFICATIONS.MARK_ALL_READ)
     } catch (_) {}
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
-    localStorage.setItem("clearflow_all_notifications_read", "true")
-    try {
-      const raw = localStorage.getItem("clearflow_read_notifications")
-      const set = new Set(raw ? JSON.parse(raw) : [])
-      notifications.forEach((n) => set.add(n.id))
-      localStorage.setItem("clearflow_read_notifications", JSON.stringify(Array.from(set)))
-    } catch (_) {}
     window.dispatchEvent(new CustomEvent("clearflow:notifications-read-all"))
     toast.success("All notifications marked as read")
-  }, [notifications])
+  }, [])
 
   const archiveNotification = React.useCallback((id: string) => {
     setNotifications((prev) =>
@@ -360,10 +318,7 @@ export function VercelNotificationPopover() {
   const deleteNotification = React.useCallback(async (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id))
     try {
-      const deleted = getDeletedNotifIds()
-      deleted.add(id)
-      localStorage.setItem("clearflow_deleted_notification_ids", JSON.stringify(Array.from(deleted)))
-      if (id && !id.startsWith("notif-") && !id.startsWith("notif_")) {
+      if (id && !id.startsWith("notif-api-") && !id.startsWith("notif-socket-")) {
         await apiClient.delete(ENDPOINTS.NOTIFICATIONS.DELETE(id)).catch(() => null)
       }
     } catch (_) {}
@@ -376,7 +331,9 @@ export function VercelNotificationPopover() {
       markAsRead(item.id)
       handleClose()
       const { woCode } = getNotificationDetails(item)
-      if (item.type?.includes("Invoice") && activeRole === "admin") {
+      if (item.link) {
+        navigate(item.link)
+      } else if (item.type?.includes("Invoice") && activeRole === "admin") {
         navigate("/invoices")
       } else if (woCode) {
         navigate(`/work-orders/${woCode}`)

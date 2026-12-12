@@ -162,15 +162,17 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
   const memUser = IN_MEMORY_USERS.find(u => matchesTargetUser(u, userId));
   if (memUser) {
     const override = getOverride(memUser._id || (memUser as any).id, memUser.email);
-    const { passwordHash, ...sanitized } = { ...memUser, ...override };
-    return res.json(ApiResponse.success(sanitized, 'User profile retrieved'));
+    const isAdminCaller = String(req.user?.role || '').toLowerCase() === 'admin';
+    const { passwordHash, cnic, cnicGender, cnicFrontPath, cnicBackPath, ...nonAdminSafe } = { ...memUser, ...override } as any;
+    return res.json(ApiResponse.success(isAdminCaller ? { ...memUser, ...override, passwordHash: undefined } : nonAdminSafe, 'User profile retrieved'));
   }
 
   try {
     const rows = await dbQuery('SELECT * FROM users WHERE id::text = $1 OR LOWER(email) = LOWER($1) LIMIT 1', [userId]);
     if (rows && rows.length > 0) {
-      const { password_hash, ...sanitized } = rows[0];
-      return res.json(ApiResponse.success(sanitized, 'User profile retrieved'));
+      const isAdminCaller = String(req.user?.role || '').toLowerCase() === 'admin';
+      const { password_hash, cnic, cnic_gender, cnic_front_path, cnic_back_path, ...nonAdminSafe } = rows[0];
+      return res.json(ApiResponse.success(isAdminCaller ? { ...rows[0], password_hash: undefined } : nonAdminSafe, 'User profile retrieved'));
     }
   } catch (_) {}
 

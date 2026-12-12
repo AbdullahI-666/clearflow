@@ -372,3 +372,12 @@ By centralizing service requests, workforce coordination, communication, reporti
 ---
 
 *ClearFlow — Simplifying Facility Management Through Connected Operations.*
+
+---
+
+## 📋 Product Backlog Additions (PB-40 & PB-41)
+
+| ID | Epic | Title | User Story | Acceptance Criteria | Story Points | Status |
+|---|---|---|---|---|---:|---|
+| **PB-40** | Notifications | Notifications reliable for all events | As a user (Client, Field Team, or Admin), I want timely, accurate in-app and email notifications for every key workflow event so I never miss updates or see other users' alerts. | All 9 lifecycle events notify the right recipient(s) with link & timestamp; unread count updates live via polling/Socket.IO and drops on read/mark-all-read; cross-user read/delete returns 403; scheduler SLA/overload alerts deduplicate; email uses unified non-throwing helper with `EMAIL_ENABLED`. | 8 | In Review (Automated Tests Passed; Manual Screenshots NOT VERIFIED) |
+| **PB-41** | User Management | Field team registration with admin approval and CNIC verification | As an Administrator, I want new Field Team applicants to submit Pakistani CNIC details and wait for approval so only verified technicians can log in and accept jobs. | Field Team registers as `pending` (cannot log in) and Admin is notified; Pakistani CNIC (13 digits, 1-8 start, no fakes, unique) & mobile (`+923XXXXXXXXX`) validated on server/client; CNIC photos stored privately (JPG/PNG magic-byte check, admin-only route); Admin "Field Team Registrations" page shows masked CNIC in lists, full CNIC in details, Approve/Reject with reason, pending badge; applicant notified & emailed on decision. | 13 | In Review (Automated Tests Passed; Manual Screenshots NOT VERIFIED) |

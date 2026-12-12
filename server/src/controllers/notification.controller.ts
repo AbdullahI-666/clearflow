@@ -9,8 +9,15 @@ export const getAll = async (req: AuthRequest, res: Response) => {
   res.json(ApiResponse.success(notifs, 'Notifications retrieved successfully'));
 };
 
+export const getUnreadCount = async (req: AuthRequest, res: Response) => {
+  const userId = req.user?.userId || '';
+  const unreadCount = await notifService.getUnreadCount(userId);
+  res.json(ApiResponse.success({ unreadCount }, 'Unread count retrieved successfully'));
+};
+
 export const markRead = async (req: AuthRequest, res: Response) => {
-  const notif = await notifService.markRead(req.params.id as string);
+  const userId = req.user?.userId || '';
+  const notif = await notifService.markRead(req.params.id as string, userId);
   res.json(ApiResponse.success(notif, 'Notification marked read'));
 };
 

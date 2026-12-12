@@ -39,3 +39,5 @@ coverage/
 data/
 server/data/
 crop_recycle.png
+
+server/private_uploads/

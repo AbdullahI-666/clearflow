@@ -312,6 +312,75 @@ export const sendMessage = async (
     [cleanId || workOrderId, senderId, senderRole, (message || '').trim()]
   );
 
+  // Notify the other party of the new chat message (non-blocking)
+  try {
+    const notifService = await import('./notification.service.js');
+    const { MOCK_WORK_ORDERS } = await import('./workOrder.service.js');
+    const targetWo = MOCK_WORK_ORDERS.find(
+      (w: any) => String(w._id) === String(cleanId) || String(w.workOrderCode) === String(cleanId)
+    );
+    const woCode = targetWo?.workOrderCode || cleanId || workOrderId;
+    const chatLink = `/chat/${woCode}`;
+    const preview = (message || '').trim().slice(0, 100);
+
+    if (senderRole === 'Client') {
+      const assignedIds: string[] = [];
+      if (targetWo?.teamId?.members && Array.isArray(targetWo.teamId.members)) {
+        for (const m of targetWo.teamId.members) {
+          const mId = typeof m === 'object' ? (m._id || m.id) : m;
+          if (mId && String(mId) !== String(senderId)) assignedIds.push(String(mId));
+        }
+      }
+      if (assignedIds.length > 0) {
+        await notifService.create({
+          userId: assignedIds,
+          workOrderId: targetWo?._id?.toString(),
+          type: 'NewMessage',
+          title: `New Message from ${cleanName}`,
+          message: `${woCode}: "${preview}"`,
+          link: chatLink,
+          sendEmail: true,
+          metadata: { workOrderCode: woCode, senderId, senderRole },
+        });
+      } else {
+        await notifService.create({
+          roles: ['Admin'],
+          workOrderId: targetWo?._id?.toString(),
+          type: 'NewMessage',
+          title: `New Message from ${cleanName}`,
+          message: `${woCode}: "${preview}"`,
+          link: chatLink,
+          sendEmail: true,
+          metadata: { workOrderCode: woCode, senderId, senderRole },
+        });
+      }
+    } else {
+      const clientUid = targetWo?.clientId?._id || targetWo?.clientId;
+      if (clientUid && String(clientUid) !== String(senderId)) {
+        await notifService.create({
+          userId: String(clientUid),
+          workOrderId: targetWo?._id?.toString(),
+          type: 'NewMessage',
+          title: `New Message from ${cleanName}`,
+          message: `${woCode}: "${preview}"`,
+          link: chatLink,
+          sendEmail: true,
+          metadata: { workOrderCode: woCode, senderId, senderRole },
+        });
+      } else {
+        await notifService.create({
+          roles: senderRole === 'FieldTeam' ? ['Client'] : ['FieldTeam'],
+          workOrderId: targetWo?._id?.toString(),
+          type: 'NewMessage',
+          title: `New Message from ${cleanName}`,
+          message: `${woCode}: "${preview}"`,
+          link: chatLink,
+          metadata: { workOrderCode: woCode, senderId, senderRole },
+        });
+      }
+    }
+  } catch (_) {}
+
   return newMsg;
 };
 

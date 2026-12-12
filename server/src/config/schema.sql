@@ -30,6 +30,18 @@ CREATE TABLE IF NOT EXISTS users (
   cnic                        TEXT        DEFAULT '',
   cnic_verified               BOOLEAN     DEFAULT false,
   verification_status         TEXT        DEFAULT 'None',
+  registration_status         TEXT        NOT NULL DEFAULT 'approved' CHECK (registration_status IN ('pending','approved','rejected')),
+  rejection_reason            TEXT        DEFAULT '',
+  reviewed_by                 UUID        REFERENCES users(id),
+  reviewed_at                 TIMESTAMPTZ,
+  cnic_gender                 TEXT        DEFAULT '',
+  cnic_front_path             TEXT        DEFAULT '',
+  cnic_back_path              TEXT        DEFAULT '',
+  profile_photo_path          TEXT        DEFAULT '',
+  emergency_contact_name      TEXT        DEFAULT '',
+  emergency_contact_phone     TEXT        DEFAULT '',
+  applicant_note              TEXT        DEFAULT '',
+  consent_accepted            BOOLEAN     DEFAULT false,
   address                     TEXT        DEFAULT '',
   city                        TEXT        DEFAULT '',
   service_categories          TEXT[]      DEFAULT '{}',
@@ -47,6 +59,8 @@ CREATE TABLE IF NOT EXISTS users (
   created_at                  TIMESTAMPTZ DEFAULT NOW(),
   updated_at                  TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_cnic_unique ON users (cnic) WHERE cnic IS NOT NULL AND cnic <> '';
 
 DROP TRIGGER IF EXISTS trg_users_updated_at ON users;
 CREATE TRIGGER trg_users_updated_at

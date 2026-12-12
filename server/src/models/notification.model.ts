@@ -24,7 +24,13 @@ export type NotificationType =
   | 'ClientPhotoFeedback'
   | 'JobConfirmed'
   | 'RevisionRequested'
-  | 'WorkCompletedPendingConfirmation';
+  | 'WorkCompletedPendingConfirmation'
+  | 'NewMessage'
+  | 'AccountCreated'
+  | 'RegistrationSubmitted'
+  | 'RegistrationApproved'
+  | 'RegistrationRejected'
+  | 'OverloadAlert';
 
 export interface INotification {
   _id?: string;
@@ -34,6 +40,7 @@ export interface INotification {
   type: NotificationType;
   title: string;
   message: string;
+  link?: string;
   isRead: boolean;
   channel: 'Push' | 'Email' | 'Both';
   deliveryStatus: 'Pending' | 'Delivered' | 'Failed';

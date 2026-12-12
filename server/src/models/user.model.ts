@@ -11,6 +11,18 @@ export interface IUser {
   cnic?: string;
   cnicVerified?: boolean;
   verificationStatus?: 'None' | 'Pending' | 'Verified' | 'Rejected';
+  registrationStatus?: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string;
+  reviewedBy?: string;
+  reviewedAt?: Date;
+  cnicGender?: 'Male' | 'Female' | '';
+  cnicFrontPath?: string;
+  cnicBackPath?: string;
+  profilePhotoPath?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  applicantNote?: string;
+  consentAccepted?: boolean;
   address?: string;
   city?: string;
   locationLat?: number;

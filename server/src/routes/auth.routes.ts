@@ -2,11 +2,21 @@ import { Router } from 'express';
 import * as authController from '../controllers/auth.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
-import { authLimiter } from '../middleware/rateLimiter.middleware.js';
+import multer from 'multer';
+import { authLimiter, registerLimiter } from '../middleware/rateLimiter.middleware.js';
+
+const registrationUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).fields([
+  { name: 'cnicFront', maxCount: 1 },
+  { name: 'cnicBack', maxCount: 1 },
+  { name: 'profilePhoto', maxCount: 1 },
+]);
 import { registerValidator, loginValidator, forgotPasswordValidator, resetPasswordValidator } from '../validators/auth.validator.js';
 
 const router = Router();
-router.post('/register', authLimiter, registerValidator, validate, authController.register);
+router.post('/register', registerLimiter, registrationUpload, registerValidator, validate, authController.register);
 router.post('/login', authLimiter, loginValidator, validate, authController.login);
 router.post('/oauth', authLimiter, authController.oauthLoginOrRegister);
 router.get('/oauth/google/url', authController.getGoogleOAuthUrl);

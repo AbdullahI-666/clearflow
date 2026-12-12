@@ -21,3 +21,12 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   skip: () => true, // Completely unlimited for all auth attempts
 });
+
+export const registerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  message: { success: false, message: 'Too many registration attempts from this IP, please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test' && process.env.ENABLE_RATE_LIMIT_IN_TEST !== 'true',
+});

@@ -64,6 +64,20 @@ class SchedulerService {
       cronExpression: '5 0 * * *',
       taskHandler: async () => {
         const forecast = await aiService.generateWorkloadForecast();
+        const activeTeamsCount = Math.max(1, DEFAULT_TEAMS_DATA.filter((t) => t.isActive).length);
+        const peakDay = (forecast.forecast || []).find((d: any) => Number(d.recommendedStaff || 0) > activeTeamsCount);
+        if (peakDay) {
+          await notifService.create({
+            roles: ['Admin'],
+            type: 'OverloadAlert',
+            title: `Workload Overload Alert: ${peakDay.dayOfWeek} (${peakDay.date})`,
+            message: `Predicted demand (${peakDay.predictedRequests} requests) requires ${peakDay.recommendedStaff} staff, exceeding ${activeTeamsCount} active teams.`,
+            link: '/analytics',
+            dedupKey: `overload_${peakDay.date}`,
+            sendEmail: true,
+            metadata: { date: peakDay.date, predictedRequests: peakDay.predictedRequests, recommendedStaff: peakDay.recommendedStaff, activeTeamsCount },
+          });
+        }
         return `Recalibrated 7-day rolling forecast (${forecast.forecast?.length || 7} days generated)`;
       },
     });
@@ -108,17 +122,20 @@ class SchedulerService {
 
           if (elapsedHours >= maxSlaHours * 0.8 && order.status !== 'Closed') {
             atRiskCount++;
-            // Create escalation notification if breached
+            // Create escalation notification if breached (deduplicated per work order)
             if (elapsedHours >= maxSlaHours) {
               const code = order.workOrderCode || (order as any).id || order._id?.toString() || 'WO-2026-0001';
               await notifService.create({
                 roles: ['Admin'],
-                workOrderId: code,
+                workOrderId: order._id?.toString(),
                 type: 'StatusUpdate',
                 title: `SLA Breach Alert: ${code}`,
                 message: `Work Order ${code} has exceeded its ${maxSlaHours}h SLA target (${elapsedHours.toFixed(1)}h elapsed).`,
+                link: `/work-orders/${code}`,
+                dedupKey: `sla_breach_${code}`,
+                sendEmail: true,
                 metadata: {
-                  workOrderId: code,
+                  workOrderId: order._id?.toString() || code,
                   workOrderCode: code,
                   clientName: (order as any).clientId?.name || 'Client',
                   workerName: (order as any).teamId?.name || (order as any).assignedWorker?.name || 'Assigned Worker',

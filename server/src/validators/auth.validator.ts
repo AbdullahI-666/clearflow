@@ -1,9 +1,14 @@
 import { body } from 'express-validator';
 
+const isFieldTeamRoleValue = (val: unknown) => {
+  const r = String(val || '').toLowerCase().trim();
+  return ['fieldteam', 'field_team', 'field-team', 'field', 'worker', 'crew', 'technician'].includes(r);
+};
+
 export const registerValidator = [
-  body('email').isEmail().withMessage('Please provide a valid email address'),
-  body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters long'),
-  body('name').trim().notEmpty().withMessage('Full name is required'),
+  body('email').if((_v, { req }) => !isFieldTeamRoleValue(req.body?.role)).isEmail().withMessage('Please provide a valid email address'),
+  body('password').if((_v, { req }) => !isFieldTeamRoleValue(req.body?.role)).isLength({ min: 6 }).withMessage('Password must be at least 6 characters long'),
+  body('name').if((_v, { req }) => !isFieldTeamRoleValue(req.body?.role)).trim().notEmpty().withMessage('Full name is required'),
   body('role').optional().isIn(['Client', 'FieldTeam', 'Worker', 'worker', 'fieldteam', 'field_team', 'field', 'crew', 'technician']).withMessage('Role must be Client or FieldTeam'),
   body('phone').optional().trim(),
 ];

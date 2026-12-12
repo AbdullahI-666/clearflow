@@ -35,6 +35,7 @@ export const env = {
   SUPABASE_DB_POOLER_URL: process.env.SUPABASE_DB_POOLER_URL || '',
   SUPABASE_DB_PASSWORD: process.env.SUPABASE_DB_PASSWORD || '',
   SCHEDULER_ENABLED: process.env.SCHEDULER_ENABLED !== 'false',
+  EMAIL_ENABLED: process.env.EMAIL_ENABLED !== 'false',
   TIMEZONE: process.env.TIMEZONE || 'UTC',
   // Official OAuth 2.0 Credentials
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',

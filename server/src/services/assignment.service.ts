@@ -133,26 +133,51 @@ export const override = async (
     teamId: newTeamObj,
   });
 
-  // Notify client that admin accepted/assigned the request
+  // Notify client and assigned field team member(s)
   try {
+    const woLink = `/work-orders/${woCode}`;
     await notifService.create({
       userId: clientId,
       workOrderId,
       type: 'NewAssignment',
       title: 'Service Request Accepted & Assigned',
       message: `Your service request ${woCode} has been accepted by Admin and assigned to ${teamName}.`,
+      link: woLink,
+      sendEmail: true,
       metadata: { workOrderId, workOrderCode: woCode, teamName },
     });
 
-    // Notify field team of assignment
-    await notifService.create({
-      roles: ['FieldTeam'],
-      workOrderId,
-      type: 'NewAssignment',
-      title: 'New Service Assignment',
-      message: `You have been assigned to service request ${woCode} (${reason || 'Admin Assignment'}).`,
-      metadata: { workOrderId, workOrderCode: woCode, teamName },
-    });
+    const assignedMemberIds: string[] = [];
+    if (Array.isArray(newTeamObj?.members)) {
+      for (const m of newTeamObj.members) {
+        const mId = typeof m === 'object' ? (m._id || m.id) : m;
+        if (mId) assignedMemberIds.push(String(mId));
+      }
+    }
+
+    await notifService.create(
+      assignedMemberIds.length > 0
+        ? {
+            userId: assignedMemberIds,
+            workOrderId,
+            type: 'NewAssignment',
+            title: 'New Service Assignment',
+            message: `You have been assigned to service request ${woCode} (${reason || 'Admin Assignment'}).`,
+            link: woLink,
+            sendEmail: true,
+            metadata: { workOrderId, workOrderCode: woCode, teamName },
+          }
+        : {
+            roles: ['FieldTeam'],
+            workOrderId,
+            type: 'NewAssignment',
+            title: 'New Service Assignment',
+            message: `You have been assigned to service request ${woCode} (${reason || 'Admin Assignment'}).`,
+            link: woLink,
+            sendEmail: true,
+            metadata: { workOrderId, workOrderCode: woCode, teamName },
+          }
+    );
   } catch (err) {
     console.error('Failed to notify client of assignment:', err);
   }

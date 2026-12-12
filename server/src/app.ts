@@ -25,6 +25,7 @@ import invoiceRoutes from './routes/invoice.routes.js';
 import aiRoutes from './routes/ai.routes.js';
 import schedulerRoutes from './routes/scheduler.routes.js';
 import marketplaceRoutes from './routes/marketplace.routes.js';
+import adminFieldTeamRoutes from './routes/adminFieldTeam.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -91,6 +92,7 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/scheduler', schedulerRoutes);
 app.use('/api/marketplace', marketplaceRoutes);
+app.use('/api/admin/field-team-registrations', adminFieldTeamRoutes);
 
 // Catch-All Route: Serve React SPA for all frontend routes
 app.get(/(.*)/, (req, res, next) => {

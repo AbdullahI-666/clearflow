@@ -3,7 +3,8 @@ import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, ClipboardList, Map, MessageSquare, Briefcase, 
   Menu, UserCircle, LogOut, Settings, FolderKanban, RefreshCw,
-  Receipt, History, LifeBuoy, Star, Wallet, Coins, Wrench, ArrowLeftRight
+  Receipt, History, LifeBuoy, Star, Wallet, Coins, Wrench, ArrowLeftRight,
+  Shield,
 } from 'lucide-react';
 import { useAuth } from '../../../entities/user/hooks/useAuth';
 import { usePermissions } from '../../../entities/user/hooks/usePermissions';
@@ -50,6 +51,32 @@ export const DashboardLayout = () => {
     return isDemoField ? { pointsBalance: 160, withdrawableBalance: 380.0 } : { pointsBalance: 0, withdrawableBalance: 0.0 };
   });
   const { hasUnreadChat } = useUnreadChat();
+  const [pendingRegCount, setPendingRegCount] = useState(0);
+
+  useEffect(() => {
+    const isAdm = (user?.role || '').toLowerCase() === 'admin';
+    if (!isAdm) return;
+    let active = true;
+    const loadPendingCount = async () => {
+      try {
+        const res = await apiClient.get(ENDPOINTS.ADMIN_FIELD_TEAM.PENDING_COUNT);
+        if (active && res.data?.success) {
+          setPendingRegCount(Number(res.data.data?.pendingCount || 0));
+        }
+      } catch (_) {}
+    };
+    loadPendingCount();
+    const timer = setInterval(loadPendingCount, 30000);
+    const onRefresh = () => loadPendingCount();
+    window.addEventListener('clearflow:registrations-updated', onRefresh);
+    window.addEventListener('clearflow:refresh-data', onRefresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener('clearflow:registrations-updated', onRefresh);
+      window.removeEventListener('clearflow:refresh-data', onRefresh);
+    };
+  }, [user?.role]);
   const location = useLocation();
 
   const handleGlobalRefresh = async () => {
@@ -365,6 +392,18 @@ export const DashboardLayout = () => {
       icon: <Briefcase className="w-5 h-5 shrink-0" />,
       gradient: "from-purple-800 via-indigo-700 to-purple-600",
       hoverGradient: "from-purple-700 via-indigo-600 to-purple-500",
+    },
+    {
+      label: 'Field Team Registrations',
+      href: '/admin/field-team-registrations',
+      icon: <Shield className="w-5 h-5 shrink-0" />,
+      badge: pendingRegCount > 0 ? (
+        <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-2xs">
+          {pendingRegCount}
+        </span>
+      ) : undefined,
+      gradient: "from-amber-600 via-purple-600 to-indigo-600",
+      hoverGradient: "from-amber-500 via-purple-500 to-indigo-500",
     },
     {
       label: 'Invoices',
