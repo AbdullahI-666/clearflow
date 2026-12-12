@@ -67,6 +67,20 @@ const getTransporter = () => {
 export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
   const { to, subject, text, html, code, attachments, tags } = options;
 
+  if (!env.EMAIL_ENABLED) {
+    EMAIL_DELIVERY_LOGS.unshift({
+      id: 'log_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+      timestamp: new Date().toLocaleTimeString(),
+      to,
+      subject,
+      status: 'LOCAL_LOGGED',
+      provider: 'Disabled (EMAIL_ENABLED=false)',
+      code,
+      note: 'Email sending is disabled via EMAIL_ENABLED=false.',
+    });
+    return true;
+  }
+
   const senderEmail = env.BREVO_SENDER_EMAIL || 'getclearflow@gmail.com';
   const senderName = env.BREVO_SENDER_NAME || 'ClearFlow';
 
@@ -246,6 +260,55 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
   });
 
   return true;
+};
+
+export interface NotificationEmailPayload {
+  to: string;
+  subject: string;
+  title: string;
+  message: string;
+  link?: string;
+  actionLabel?: string;
+}
+
+/**
+ * Unified non-throwing notification email helper with plain-text and simple HTML body.
+ * Never breaks the caller if email delivery fails.
+ */
+export const sendNotificationEmail = async (payload: NotificationEmailPayload): Promise<boolean> => {
+  try {
+    if (!payload.to || !payload.to.includes('@')) return false;
+    const baseUrl = (env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+    const fullUrl = payload.link
+      ? payload.link.startsWith('http')
+        ? payload.link
+        : `${baseUrl}${payload.link.startsWith('/') ? '' : '/'}${payload.link}`
+      : baseUrl;
+
+    const text = `${payload.title}\n\n${payload.message}\n\nView details: ${fullUrl}\n\n— ClearFlow Facility Management`;
+    const escapeHtml = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const html = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 10px; background: #ffffff; color: #0f172a;">
+        <h2 style="margin: 0 0 12px; font-size: 18px; color: #0f172a;">${escapeHtml(payload.title)}</h2>
+        <p style="margin: 0 0 18px; font-size: 14px; line-height: 1.55; color: #334155;">${escapeHtml(payload.message)}</p>
+        <a href="${escapeHtml(fullUrl)}" style="display: inline-block; padding: 10px 18px; background: #10b981; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 600;">${escapeHtml(payload.actionLabel || 'Open in ClearFlow')}</a>
+        <p style="margin: 20px 0 0; font-size: 12px; color: #94a3b8;">ClearFlow Facility Management System</p>
+      </div>
+    `;
+
+    return await sendEmail({
+      to: payload.to,
+      subject: payload.subject,
+      text,
+      html,
+      tags: ['notification'],
+    });
+  } catch (err: any) {
+    console.warn(`[Email] Failed to send notification email to ${payload.to}:`, err?.message || err);
+    return false;
+  }
 };
 
 export const sendVerificationEmail = async (

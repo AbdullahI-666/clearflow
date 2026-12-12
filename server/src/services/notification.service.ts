@@ -2,6 +2,11 @@ import { dbQuery } from '../config/db.js';
 import { NotificationType } from '../models/notification.model.js';
 import { DEMO_USERS, IN_MEMORY_USERS } from './auth.service.js';
 import { emitNotification } from '../socket/index.js';
+import { sendNotificationEmail } from './email.service.js';
+import { ApiError } from '../utils/ApiError.js';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (val?: string | null): boolean => Boolean(val && UUID_REGEX.test(String(val)));
 
 export interface CreateNotificationOptions {
   userId?: string | string[];
@@ -10,6 +15,9 @@ export interface CreateNotificationOptions {
   type: NotificationType;
   title: string;
   message: string;
+  link?: string;
+  dedupKey?: string;
+  sendEmail?: boolean;
   channel?: 'Push' | 'Email' | 'Both';
   metadata?: Record<string, any>;
 }
@@ -128,7 +136,41 @@ export const create = async (
     targetList.push('65f000000000000000000001', '65f000000000000000000011', '65f000000000000000000012'); // Fallback to all admins
   }
 
+  const resolvedLink =
+    options.link ||
+    options.metadata?.link ||
+    (options.metadata?.workOrderCode
+      ? `/work-orders/${options.metadata.workOrderCode}`
+      : options.workOrderId
+      ? `/work-orders/${options.workOrderId}`
+      : '/notifications');
+
+  const metaWithLink: Record<string, any> = {
+    ...(options.metadata || {}),
+    link: resolvedLink,
+    ...(options.dedupKey ? { dedupKey: options.dedupKey } : {}),
+  };
+
   for (const uid of targetList) {
+    // Deduplication check (prevents duplicate alerts on retries/cron/refresh)
+    if (options.dedupKey) {
+      const memDup = IN_MEMORY_NOTIFS.find(
+        (n) => String(n.userId) === String(uid) && n.metadata?.dedupKey === options.dedupKey
+      );
+      if (memDup) {
+        createdNotifications.push(memDup);
+        continue;
+      }
+      const dbDup = await dbQuery(
+        `SELECT * FROM notifications WHERE user_id::text = $1 AND metadata->>'dedupKey' = $2 LIMIT 1`,
+        [uid, options.dedupKey]
+      );
+      if (dbDup && dbDup.length > 0) {
+        createdNotifications.push(dbDup[0]);
+        continue;
+      }
+    }
+
     const notifObj: any = {
       _id: 'notif_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
       userId: uid,
@@ -136,71 +178,99 @@ export const create = async (
       type: options.type,
       title: options.title,
       message: options.message,
+      link: resolvedLink,
       channel: options.channel || 'Both',
       isRead: false,
       deliveryStatus: 'Delivered',
-      metadata: options.metadata || {},
+      metadata: metaWithLink,
       sentAt: now,
     };
 
     IN_MEMORY_NOTIFS.unshift(notifObj);
 
-    const rows = await dbQuery(
-      `INSERT INTO notifications
-        (user_id, work_order_id, type, title, message, channel, delivery_status, metadata, sent_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING *`,
-      [
-        uid,
-        options.workOrderId || null,
-        options.type,
-        options.title,
-        options.message,
-        options.channel || 'Both',
-        'Delivered',
-        JSON.stringify(options.metadata || {}),
-        now,
-      ]
-    );
+    let savedNotif = notifObj;
+    if (isUuid(uid)) {
+      const rows = await dbQuery(
+        `INSERT INTO notifications
+          (user_id, work_order_id, type, title, message, channel, delivery_status, metadata, sent_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING *`,
+        [
+          uid,
+          isUuid(options.workOrderId) ? options.workOrderId : null,
+          options.type,
+          options.title,
+          options.message,
+          options.channel || 'Both',
+          'Delivered',
+          JSON.stringify(metaWithLink),
+          now,
+        ]
+      );
 
-    if (rows && rows.length > 0) {
-      createdNotifications.push(rows[0]);
-    } else {
-      createdNotifications.push(notifObj);
+      if (rows && rows.length > 0) {
+        const r = rows[0];
+        savedNotif = {
+          ...notifObj,
+          _id: r.id,
+          id: r.id,
+        };
+      }
+    }
+
+    createdNotifications.push(savedNotif);
+
+    // Emit per-user real-time notification so each recipient gets their own notification ID
+    emitNotification([uid], [], savedNotif);
+
+    // Optional unified email dispatch (never throws or breaks caller)
+    const shouldSendEmail = options.sendEmail === true || options.channel === 'Email';
+    if (shouldSendEmail) {
+      try {
+        let recipientEmail =
+          DEMO_USERS.find((u) => String(u._id) === String(uid))?.email ||
+          IN_MEMORY_USERS.find((u) => String(u._id) === String(uid) || String((u as any).id) === String(uid))?.email;
+
+        if (!recipientEmail && isUuid(uid)) {
+          const uRows = await dbQuery(`SELECT email FROM users WHERE id::text = $1 LIMIT 1`, [uid]);
+          if (uRows && uRows.length > 0) recipientEmail = uRows[0].email;
+        }
+
+        if (recipientEmail) {
+          await sendNotificationEmail({
+            to: recipientEmail,
+            subject: `ClearFlow: ${options.title}`,
+            title: options.title,
+            message: options.message,
+            link: resolvedLink,
+          });
+        }
+      } catch (emailErr) {
+        console.warn('[Notification] Email dispatch failed (non-fatal):', emailErr);
+      }
     }
   }
-
-  // Emit real-time notification to Socket.IO rooms
-  const primaryNotif = createdNotifications[0] || {
-    _id: 'notif_' + Date.now(),
-    type: options.type,
-    title: options.title,
-    message: options.message,
-    workOrderId: options.workOrderId,
-    metadata: options.metadata || {},
-    sentAt: now,
-    isRead: false,
-  };
-
-  emitNotification(targetList, options.roles || [], primaryNotif);
 
   return createdNotifications.length === 1 ? createdNotifications[0] : createdNotifications;
 };
 
 export const getByUser = async (userId: string) => {
-  const rows = await dbQuery(
-    `SELECT * FROM notifications WHERE user_id=$1 ORDER BY sent_at DESC LIMIT 100`,
-    [userId]
-  );
+  const rows = isUuid(userId)
+    ? await dbQuery(
+        `SELECT * FROM notifications WHERE user_id=$1 ORDER BY sent_at DESC LIMIT 100`,
+        [userId]
+      )
+    : null;
 
   if (rows && rows.length > 0) {
     return rows.map((r: any) => ({
       _id: r.id,
       id: r.id,
       userId: r.user_id,
-      workOrderId: r.work_order_id,
+      workOrderId: r.work_order_id || r.metadata?.workOrderId,
       title: cleanFieldTeamText(r.title),
       message: cleanFieldTeamText(r.message),
+      link: r.metadata?.link || '/notifications',
       type: r.type,
       isRead: r.is_read !== undefined ? Boolean(r.is_read) : Boolean(r.isRead),
       channel: r.channel,
@@ -214,43 +284,90 @@ export const getByUser = async (userId: string) => {
   const userNotifs = IN_MEMORY_NOTIFS.filter((n) => !userId || String(n.userId) === String(userId)).map((n) => {
     n.title = cleanFieldTeamText(n.title);
     n.message = cleanFieldTeamText(n.message);
+    if (!n.link) n.link = n.metadata?.link || '/notifications';
     return n;
   });
   return userNotifs;
 };
 
-export const markRead = async (id: string) => {
-  const match = IN_MEMORY_NOTIFS.find((n) => n._id === id || n.id === id);
-  if (match) match.isRead = true;
+export const getUnreadCount = async (userId: string): Promise<number> => {
+  if (!userId) return 0;
+  if (isUuid(userId)) {
+    const rows = await dbQuery(
+      `SELECT COUNT(*)::int AS cnt FROM notifications WHERE user_id = $1 AND is_read = false`,
+      [userId]
+    );
+    if (rows && rows.length > 0) {
+      return Number(rows[0].cnt || 0);
+    }
+  }
+  return IN_MEMORY_NOTIFS.filter((n) => String(n.userId) === String(userId) && !n.isRead).length;
+};
 
-  await dbQuery(`UPDATE notifications SET is_read=true WHERE id=$1`, [id]);
+export const markRead = async (id: string, userId: string) => {
+  if (!userId) throw new ApiError(401, 'Unauthorized');
 
-  return { success: true };
+  const memMatch = IN_MEMORY_NOTIFS.find((n) => n._id === id || n.id === id);
+  if (memMatch) {
+    if (String(memMatch.userId) !== String(userId)) {
+      throw new ApiError(403, 'Forbidden: You do not own this notification');
+    }
+    memMatch.isRead = true;
+    return { ...memMatch, isRead: true };
+  }
+
+  if (isUuid(id)) {
+    const existing = await dbQuery(`SELECT id, user_id FROM notifications WHERE id = $1 LIMIT 1`, [id]);
+    if (existing && existing.length > 0) {
+      if (String(existing[0].user_id) !== String(userId)) {
+        throw new ApiError(403, 'Forbidden: You do not own this notification');
+      }
+      await dbQuery(`UPDATE notifications SET is_read=true WHERE id=$1 AND user_id=$2`, [id, userId]);
+      return { id, isRead: true, success: true };
+    }
+  }
+
+  throw new ApiError(404, 'Notification not found');
 };
 
 export const markAllRead = async (userId: string) => {
+  if (!userId) throw new ApiError(401, 'Unauthorized');
+
   IN_MEMORY_NOTIFS.forEach((n) => {
-    if (!userId || String(n.userId) === String(userId)) {
+    if (String(n.userId) === String(userId)) {
       n.isRead = true;
     }
   });
 
-  if (userId) {
+  if (isUuid(userId)) {
     await dbQuery(`UPDATE notifications SET is_read=true WHERE user_id=$1`, [userId]);
-  } else {
-    await dbQuery(`UPDATE notifications SET is_read=true`);
   }
 
   return { success: true };
 };
 
 export const deleteOne = async (id: string, userId: string) => {
-  const idx = IN_MEMORY_NOTIFS.findIndex(
-    (n) => (n._id === id || n.id === id) && String(n.userId) === String(userId)
-  );
-  if (idx !== -1) IN_MEMORY_NOTIFS.splice(idx, 1);
+  if (!userId) throw new ApiError(401, 'Unauthorized');
 
-  await dbQuery(`DELETE FROM notifications WHERE id=$1 AND user_id=$2`, [id, userId]);
+  const idx = IN_MEMORY_NOTIFS.findIndex((n) => n._id === id || n.id === id);
+  if (idx !== -1) {
+    if (String(IN_MEMORY_NOTIFS[idx].userId) !== String(userId)) {
+      throw new ApiError(403, 'Forbidden: You do not own this notification');
+    }
+    IN_MEMORY_NOTIFS.splice(idx, 1);
+    return { success: true };
+  }
 
-  return { success: true };
+  if (isUuid(id)) {
+    const existing = await dbQuery(`SELECT id, user_id FROM notifications WHERE id = $1 LIMIT 1`, [id]);
+    if (existing && existing.length > 0) {
+      if (String(existing[0].user_id) !== String(userId)) {
+        throw new ApiError(403, 'Forbidden: You do not own this notification');
+      }
+      await dbQuery(`DELETE FROM notifications WHERE id=$1 AND user_id=$2`, [id, userId]);
+      return { success: true };
+    }
+  }
+
+  throw new ApiError(404, 'Notification not found');
 };
