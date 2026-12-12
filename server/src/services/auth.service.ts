@@ -7,6 +7,8 @@ import { generateToken } from '../middleware/auth.middleware.js';
 import { ApiError } from '../utils/ApiError.js';
 import { env } from '../config/env.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from './email.service.js';
+import { savePrivateImage } from '../utils/privateUploads.js';
+import { ValidatedFieldTeamPayload } from '../validators/fieldTeamRegistration.validator.js';
 import { isUserDeleted } from '../utils/deletedUsers.js';
 import { USER_OVERRIDES } from '../utils/userOverrides.js';
 import {
@@ -32,6 +34,18 @@ export const mapRow = (row: any) => row ? {
   cnic: row.cnic || '',
   cnicVerified: row.cnic_verified || false,
   verificationStatus: row.verification_status || 'None',
+  registrationStatus: (row.registration_status || 'approved') as 'pending' | 'approved' | 'rejected',
+  rejectionReason: row.rejection_reason || '',
+  reviewedBy: row.reviewed_by || undefined,
+  reviewedAt: row.reviewed_at || undefined,
+  cnicGender: row.cnic_gender || '',
+  cnicFrontPath: row.cnic_front_path || '',
+  cnicBackPath: row.cnic_back_path || '',
+  profilePhotoPath: row.profile_photo_path || '',
+  emergencyContactName: row.emergency_contact_name || '',
+  emergencyContactPhone: row.emergency_contact_phone || '',
+  applicantNote: row.applicant_note || '',
+  consentAccepted: Boolean(row.consent_accepted),
   address: row.address || '',
   city: row.city || '',
   locationLat: row.location_lat ? Number(row.location_lat) : undefined,
@@ -73,6 +87,18 @@ export interface InMemoryUser {
   cnic?: string;
   cnicVerified?: boolean;
   verificationStatus?: 'None' | 'Pending' | 'Verified' | 'Rejected';
+  registrationStatus?: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string;
+  reviewedBy?: string;
+  reviewedAt?: Date;
+  cnicGender?: 'Male' | 'Female' | '';
+  cnicFrontPath?: string;
+  cnicBackPath?: string;
+  profilePhotoPath?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  applicantNote?: string;
+  consentAccepted?: boolean;
   address?: string;
   city?: string;
   locationLat?: number;
@@ -411,6 +437,183 @@ export const register = async (
 /**
  * F-02: Email Verification (Token or Code)
  */
+export const sanitizeUserForNonAdmin = (u: any) => {
+  if (!u) return u;
+  const {
+    passwordHash,
+    password_hash,
+    cnic,
+    cnicGender,
+    cnic_gender,
+    cnicFrontPath,
+    cnic_front_path,
+    cnicBackPath,
+    cnic_back_path,
+    ...rest
+  } = u;
+  return rest;
+};
+
+const assertFieldTeamApproved = (u: any) => {
+  const r = String(u?.role || '').toLowerCase();
+  if (r === 'fieldteam' || r === 'field_team' || r === 'worker') {
+    const status = String(u?.registrationStatus || 'approved').toLowerCase();
+    if (status === 'pending') {
+      throw new ApiError(403, 'Your registration is waiting for administrator approval');
+    }
+    if (status === 'rejected') {
+      const reason = u?.rejectionReason ? String(u.rejectionReason).trim() : 'No reason provided';
+      throw new ApiError(403, `Your registration was rejected: ${reason}`);
+    }
+  }
+};
+
+export const registerFieldTeam = async (
+  data: ValidatedFieldTeamPayload,
+  files: {
+    cnicFront?: Express.Multer.File[];
+    cnicBack?: Express.Multer.File[];
+    profilePhoto?: Express.Multer.File[];
+  },
+  _originBaseUrl?: string
+) => {
+  const normEmail = data.email.toLowerCase().trim();
+
+  // 1. Email uniqueness across admins, memory, and DB
+  if (findAdminByEmailOrId(normEmail)) {
+    const err: any = new ApiError(409, 'This email address is already registered to the Administrator portal.');
+    err.field = 'email';
+    throw err;
+  }
+  if (IN_MEMORY_USERS.some((u) => u.email.toLowerCase() === normEmail)) {
+    const err: any = new ApiError(409, 'This email address is already registered.');
+    err.field = 'email';
+    throw err;
+  }
+  try {
+    const dbEmail = await dbQuery('SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1', [normEmail]);
+    if (dbEmail && dbEmail.length > 0) {
+      const err: any = new ApiError(409, 'This email address is already registered.');
+      err.field = 'email';
+      throw err;
+    }
+  } catch (e: any) {
+    if (e instanceof ApiError) throw e;
+  }
+
+  // 2. CNIC uniqueness across memory and DB regardless of registration status
+  if (IN_MEMORY_USERS.some((u) => u.cnic && String(u.cnic).replace(/-/g, '') === data.cnic)) {
+    const err: any = new ApiError(409, 'A registration with this CNIC already exists.');
+    err.field = 'cnic';
+    throw err;
+  }
+  try {
+    const dbCnic = await dbQuery('SELECT id FROM users WHERE cnic = $1 LIMIT 1', [data.cnic]);
+    if (dbCnic && dbCnic.length > 0) {
+      const err: any = new ApiError(409, 'A registration with this CNIC already exists.');
+      err.field = 'cnic';
+      throw err;
+    }
+  } catch (e: any) {
+    if (e instanceof ApiError) throw e;
+  }
+
+  // 3. Save private uploads (never in public/)
+  const frontSaved = savePrivateImage(files.cnicFront![0].buffer, 'cnic');
+  const backSaved = files.cnicBack?.[0] ? savePrivateImage(files.cnicBack[0].buffer, 'cnic') : null;
+  const profileSaved = files.profilePhoto?.[0] ? savePrivateImage(files.profilePhoto[0].buffer, 'profiles') : null;
+
+  const passwordHash = await bcrypt.hash(data.password, 12);
+  const newId = 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+  const now = new Date();
+
+  const memUser: InMemoryUser = {
+    _id: newId,
+    name: data.name,
+    email: normEmail,
+    passwordHash,
+    role: 'FieldTeam',
+    phone: data.phone,
+    isVerified: true,
+    isActive: true,
+    cnic: data.cnic,
+    cnicVerified: false,
+    verificationStatus: 'Pending',
+    registrationStatus: 'pending',
+    rejectionReason: '',
+    cnicGender: data.cnicGender,
+    cnicFrontPath: frontSaved.relativePath,
+    cnicBackPath: backSaved?.relativePath || '',
+    profilePhotoPath: profileSaved?.relativePath || '',
+    address: data.address,
+    city: data.city,
+    serviceCategories: data.serviceCategories,
+    experienceYears: data.experienceYears,
+    emergencyContactName: data.emergencyContactName,
+    emergencyContactPhone: data.emergencyContactPhone,
+    applicantNote: data.applicantNote,
+    consentAccepted: data.consentAccepted,
+    registeredAt: now,
+    failedLoginAttempts: 0,
+    createdAt: now,
+  };
+
+  IN_MEMORY_USERS.push(memUser);
+  savePersistedUsers();
+
+  await dbQuery(
+    `INSERT INTO users (
+      name, email, password_hash, role, phone, is_verified, is_active,
+      cnic, cnic_verified, verification_status, registration_status, rejection_reason,
+      cnic_gender, cnic_front_path, cnic_back_path, profile_photo_path,
+      address, city, service_categories, experience_years,
+      emergency_contact_name, emergency_contact_phone, applicant_note, consent_accepted,
+      failed_login_attempts
+    ) VALUES (
+      $1,$2,$3,'FieldTeam',$4,true,true,
+      $5,false,'Pending','pending','',
+      $6,$7,$8,$9,
+      $10,$11,$12,$13,
+      $14,$15,$16,$17,0
+    ) ON CONFLICT (email) DO NOTHING`,
+    [
+      data.name, normEmail, passwordHash, data.phone,
+      data.cnic, data.cnicGender, frontSaved.relativePath, backSaved?.relativePath || '', profileSaved?.relativePath || '',
+      data.address, data.city, data.serviceCategories, data.experienceYears,
+      data.emergencyContactName, data.emergencyContactPhone, data.applicantNote, data.consentAccepted,
+    ]
+  );
+
+  try {
+    const { create } = await import('./notification.service.js');
+    await create({
+      roles: ['Admin'],
+      type: 'RegistrationSubmitted',
+      title: `New Field Team Registration: ${data.name}`,
+      message: `${data.name} (${normEmail}) applied for Field Team (${data.city}) and is awaiting approval.`,
+      link: '/admin/field-team-registrations',
+      sendEmail: true,
+      metadata: {
+        userId: newId,
+        role: 'FieldTeam',
+        name: data.name,
+        email: normEmail,
+        city: data.city,
+        registrationStatus: 'pending',
+      },
+    });
+  } catch (_) {}
+
+  return {
+    userId: newId,
+    name: data.name,
+    email: normEmail,
+    role: 'FieldTeam',
+    registrationStatus: 'pending',
+    message: 'Your registration has been submitted and is waiting for administrator approval.',
+  };
+};
+
 export const verifyEmail = async (rawToken: string, emailInput?: string) => {
   if (!rawToken || rawToken.trim() === '') {
     throw new ApiError(400, 'Verification token or code is required.');
@@ -939,6 +1142,7 @@ export const login = async (
 
     memUser.failedLoginAttempts = 0;
     memUser.accountLockedUntil = undefined;
+    assertFieldTeamApproved(memUser);
 
     const isDeviceRemembered = deviceId
       ? Boolean(memUser.rememberedDevices?.includes(deviceId) || memUser.rememberMeVerified)
@@ -949,7 +1153,7 @@ export const login = async (
       savePersistedUsers();
       await ensureUserInitialized(memUser._id, memUser.role, memUser.name, memUser.email);
       const token = await generateToken(memUser._id, memUser.role);
-      const { passwordHash, ...sanitized } = memUser;
+      const sanitized = sanitizeUserForNonAdmin(memUser);
       return {
         user: sanitized,
         token,
@@ -1005,6 +1209,7 @@ export const login = async (
     try {
       await dbQuery('UPDATE users SET failed_login_attempts = 0, account_locked_until = NULL WHERE id = $1', [user._id]);
     } catch (_) {}
+    assertFieldTeamApproved(user);
 
     const existingMem = IN_MEMORY_USERS.find(u => u.email.toLowerCase() === user.email.toLowerCase());
     const isDeviceRemembered = deviceId
@@ -1015,7 +1220,7 @@ export const login = async (
     if (rememberMe && isDeviceRemembered && user.isVerified !== false) {
       await ensureUserInitialized(user._id, user.role, user.name, user.email);
       const token = await generateToken(user._id, user.role);
-      const { passwordHash, ...userObj } = user;
+      const userObj = sanitizeUserForNonAdmin(user);
       return {
         user: userObj,
         token,
@@ -1542,7 +1747,7 @@ export const getMe = async (userId: string) => {
       memUser.role = 'FieldTeam';
     }
     const override = getOverride(memUser._id || (memUser as any).id, memUser.email);
-    const { passwordHash, ...sanitized } = { ...memUser, ...override };
+    const sanitized = sanitizeUserForNonAdmin({ ...memUser, ...override });
     return sanitized;
   }
 
@@ -1555,7 +1760,7 @@ export const getMe = async (userId: string) => {
           user.role = 'FieldTeam';
         }
         const override = getOverride(user._id, user.email);
-        const { passwordHash, ...sanitized } = { ...user, ...override };
+        const sanitized = sanitizeUserForNonAdmin({ ...user, ...override });
         return sanitized;
       }
     }

@@ -7,10 +7,47 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { emitUserRegistered, emitNotification } from '../socket/index.js';
 import * as notifService from '../services/notification.service.js';
+import { validateFieldTeamRegistration } from '../validators/fieldTeamRegistration.validator.js';
 
 export const register = async (req: Request, res: Response) => {
   const { name, email, password, role, phone } = req.body;
   const originBaseUrl = (req.headers.origin as string) || (req.headers.referer ? new URL(req.headers.referer as string).origin : '') || '';
+  const normRole = String(role || 'Client').toLowerCase().trim();
+  const isFieldTeam = ['fieldteam', 'field_team', 'field-team', 'field', 'worker', 'crew', 'technician'].includes(normRole);
+
+  if (isFieldTeam) {
+    const files = (req as any).files as {
+      cnicFront?: Express.Multer.File[];
+      cnicBack?: Express.Multer.File[];
+      profilePhoto?: Express.Multer.File[];
+    };
+    const validation = validateFieldTeamRegistration(req.body, files);
+    if (!validation.valid || !validation.data) {
+      return res.status(400).json({
+        success: false,
+        message: validation.errors[0]?.message || 'Validation failed',
+        errors: validation.errors,
+      });
+    }
+
+    try {
+      const result = await authService.registerFieldTeam(validation.data, files, originBaseUrl);
+      try {
+        emitUserRegistered({ _id: result.userId, name: result.name, email: result.email, role: 'FieldTeam', registrationStatus: 'pending' });
+      } catch (_) {}
+      return res.status(201).json(ApiResponse.created(result, result.message));
+    } catch (err: any) {
+      if (err?.statusCode === 409 && err?.field) {
+        return res.status(409).json({
+          success: false,
+          message: err.message,
+          errors: [{ field: err.field, message: err.message }],
+        });
+      }
+      throw err;
+    }
+  }
+
   const result = await authService.register(name, email, password, role, phone, originBaseUrl);
 
   try {
@@ -21,6 +58,7 @@ export const register = async (req: Request, res: Response) => {
       type: 'AccountCreated' as any,
       title: `New ${role === 'FieldTeam' ? 'Worker' : role} Registered`,
       message: `${name} (${email}) has registered as a new ${role === 'FieldTeam' ? 'Worker' : role}.`,
+      link: '/operations',
       metadata: { userId: (registeredUser as any)._id || (registeredUser as any).id, role, email, name },
     });
   } catch (_) {}
