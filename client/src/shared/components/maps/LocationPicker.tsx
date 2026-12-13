@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { useRoleTheme } from '@/shared/hooks/useRoleTheme';
 import { cn } from '@/lib/utils';
 import { clearflowPinIcon } from './clearflowMapPin';
-import { getSavedUserProfileLocation, forwardGeocodeAddress, reverseGeocodeCoords, findPresetMatch } from '@/shared/utils/locationHelper';
+import { getSavedUserProfileLocation, forwardGeocodeAddress, reverseGeocodeCoords, findPresetMatch, getCurrentPositionResilient } from '@/shared/utils/locationHelper';
 
 interface LocationPickerProps {
   lat: number;
@@ -135,6 +135,14 @@ const LeafletMapPane = React.memo(function LeafletMapPane({
         preferCanvas={true}
         className="h-full w-full"
       >
+        {/* Resilient OpenStreetMap base layer underneath Google tiles */}
+        <TileLayer
+          attribution="&copy; OpenStreetMap contributors"
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          maxZoom={19}
+          zIndex={0}
+        />
+
         {/* Roadmap Tiles (Permanent, never unmounted to prevent shutter/flicker) */}
         <TileLayer
           attribution="&copy; Google Maps"
@@ -366,37 +374,24 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ lat, lng, addres
     }
   }, [onChange]);
 
-  const handleLocateMe = useCallback(() => {
-    if (!navigator.geolocation) {
-      toast.error('Geolocation is not supported by your browser.');
-      return;
-    }
-
+  const handleLocateMe = useCallback(async () => {
     setIsLocating(true);
-
-    navigator.geolocation.getCurrentPosition(
-      applyPosition,
-      (err) => {
-        if (err.code === 1) {
-          setIsLocating(false);
-          toast.error('Location permission denied. Please allow location access in your browser settings.');
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          applyPosition,
-          (err2) => {
-            setIsLocating(false);
-            if (err2.code === 1) {
-              toast.error('Location permission denied. Please allow location access in your browser settings.');
-            } else {
-              toast.error('Could not determine your location. Try dragging the map pin manually.');
-            }
-          },
-          { enableHighAccuracy: false, timeout: 30000, maximumAge: 60000 }
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+    try {
+      const loc = await getCurrentPositionResilient();
+      await applyPosition({
+        coords: {
+          latitude: loc.lat,
+          longitude: loc.lng,
+          accuracy: loc.accuracy,
+        },
+      } as GeolocationPosition);
+      if (loc.isApproximate) {
+        toast.info('Approximate location detected via network. Drag pin to fine-tune.');
+      }
+    } catch (err: any) {
+      setIsLocating(false);
+      toast.error(err?.message || 'Could not determine your location. Try dragging the map pin manually.');
+    }
   }, [applyPosition]);
 
   return (

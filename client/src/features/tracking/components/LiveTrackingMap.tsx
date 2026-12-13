@@ -19,6 +19,7 @@ import {
   PRESET_LOCATIONS, 
   forwardGeocodeAddress, 
   getSavedUserProfileLocation,
+  getCurrentPositionResilient,
   type LocationMatch 
 } from '@/shared/utils/locationHelper';
 import { createClearFlowPinIcon } from '@/shared/components/maps/clearflowMapPin';
@@ -182,17 +183,11 @@ function MapPanController({
     };
   }, [map]);
 
+  const lastRef = useRef<[number, number] | null>(null);
   useEffect(() => {
-    if (targetCoords) {
-      const key = `${targetCoords[0].toFixed(4)},${targetCoords[1].toFixed(4)}`;
-      if (lastTargetRef.current === key) return;
-      lastTargetRef.current = key;
-
-      const center = map.getCenter();
-      const dist = Math.abs(center.lat - targetCoords[0]) + Math.abs(center.lng - targetCoords[1]);
-      if (dist > 0.0003) {
-        map.flyTo(targetCoords, 14, { duration: 0.8 });
-      }
+    if (targetCoords && targetCoords !== lastRef.current) {
+      lastRef.current = targetCoords;
+      map.flyTo(targetCoords, 15, { duration: 0.8 });
     }
   }, [targetCoords, map]);
 
@@ -1066,29 +1061,22 @@ export const LiveTrackingMap = () => {
     }
   };
 
-  const handleTrackMyDevice = () => {
-    if (!navigator.geolocation) {
-      toast.error('Geolocation is not supported by your browser');
-      return;
-    }
-
+  const handleTrackMyDevice = async () => {
     setIsLocatingUser(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const accuracy = Math.round(pos.coords.accuracy);
-        setUserLocation({ lat, lng, accuracy });
-        setPanCoords([lat, lng]);
-        setIsLocatingUser(false);
+    try {
+      const loc = await getCurrentPositionResilient();
+      setUserLocation({ lat: loc.lat, lng: loc.lng, accuracy: loc.accuracy });
+      setPanCoords([loc.lat, loc.lng]);
+      if (loc.isApproximate) {
+        toast.info('Approximate location detected via network (enable browser GPS for exact pin)');
+      } else {
         toast.success('Live GPS location detected');
-      },
-      (err) => {
-        setIsLocatingUser(false);
-        toast.error(`GPS Error: ${err.message}. Please allow location permissions.`);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not detect location. Please allow location permissions.');
+    } finally {
+      setIsLocatingUser(false);
+    }
   };
 
   // 1. Resolve searched address or landmark (preset + visible clients + work orders + dynamic geocoding)
@@ -1758,6 +1746,14 @@ export const LiveTrackingMap = () => {
           preferCanvas={true}
           className="h-full w-full z-0 has-layer-switcher font-sans"
         >
+          {/* Resilient OpenStreetMap base layer underneath Google tiles */}
+          <TileLayer
+            attribution='&copy; OpenStreetMap contributors'
+            url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+            maxZoom={19}
+            zIndex={0}
+          />
+
           {/* Roadmap Tiles (Permanent, never unmounted to prevent shutter/flicker) */}
           <TileLayer
             attribution='&copy; Google Maps'

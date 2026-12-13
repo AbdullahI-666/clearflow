@@ -424,3 +424,67 @@ export function getSavedUserProfileLocation(user?: any): { address: string; lat:
     lng: !isNaN(lng) && lng !== 0 ? lng : defaultLng,
   };
 }
+
+export interface ResilientGeoResult {
+  lat: number;
+  lng: number;
+  accuracy: number;
+  isApproximate?: boolean;
+}
+
+/**
+ * 3-tier resilient location detection:
+ * 1) High-accuracy GPS
+ * 2) Standard network/Wi-Fi geolocation
+ * 3) HTTPS IP-based approximate fallback (ipwho.is)
+ */
+export async function getCurrentPositionResilient(): Promise<ResilientGeoResult> {
+  if (typeof navigator !== 'undefined' && navigator.geolocation) {
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 7000,
+          maximumAge: 15000,
+        });
+      });
+      return {
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        accuracy: Math.round(pos.coords.accuracy || 25),
+      };
+    } catch (err1: any) {
+      if (err1?.code !== 1) {
+        try {
+          const pos2 = await new Promise<GeolocationPosition>((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: false,
+              timeout: 12000,
+              maximumAge: 60000,
+            });
+          });
+          return {
+            lat: pos2.coords.latitude,
+            lng: pos2.coords.longitude,
+            accuracy: Math.round(pos2.coords.accuracy || 150),
+          };
+        } catch (_) {}
+      }
+    }
+  }
+
+  // Tier 3: HTTPS IP geolocation fallback
+  const resp = await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(6000) });
+  if (resp.ok) {
+    const data = await resp.json();
+    if (data && data.success !== false && typeof data.latitude === 'number' && typeof data.longitude === 'number') {
+      return {
+        lat: data.latitude,
+        lng: data.longitude,
+        accuracy: 2500,
+        isApproximate: true,
+      };
+    }
+  }
+  throw new Error('Unable to detect current location. Please allow location access or pick on the map.');
+}
