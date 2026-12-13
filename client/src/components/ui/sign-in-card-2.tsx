@@ -459,6 +459,9 @@ export function SignInCard2() {
         // If 2FA security verification code is required
         if (response.data.data.requires2FA) {
           setIsAwaitingCode(true);
+          if (response.data.data.codeHint) {
+            setCodeHint(String(response.data.data.codeHint));
+          }
           if (response.data.data.role) {
             const returnedRole = String(response.data.data.role).toLowerCase();
             const matchingTheme = returnedRole === 'admin' ? 'admin' : (returnedRole === 'fieldteam' || returnedRole === 'worker') ? 'fieldteam' : 'client';
@@ -792,6 +795,12 @@ export function SignInCard2() {
                       Enter the 4-digit verification code sent to <br />
                       <span className="text-white font-semibold font-mono">{email}</span>
                     </p>
+                    {codeHint && (
+                      <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] text-white/80">
+                        <span>Instant Code:</span>
+                        <span className="font-mono font-bold text-white tracking-widest">{codeHint}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* 4-Digit CodeSlots Animated Typing Input */}

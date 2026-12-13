@@ -146,9 +146,31 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
         return true;
       } else {
         console.warn(`⚠️  [Brevo REST API] Delivery warning (${response.status}):`, resData);
+        EMAIL_DELIVERY_LOGS.unshift({
+          id: 'log_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+          timestamp: new Date().toLocaleTimeString(),
+          to,
+          subject,
+          status: 'FAILED',
+          provider: 'Brevo Official API v3',
+          error: resData?.message || `HTTP ${response.status}`,
+          code,
+          note: 'Brevo REST API v3 rejected request. Check BREVO_API_KEY and verified sender email.',
+        });
       }
     } catch (err: any) {
       console.warn(`⚠️  [Brevo REST API] Network error: ${err.message}`);
+      EMAIL_DELIVERY_LOGS.unshift({
+        id: 'log_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        timestamp: new Date().toLocaleTimeString(),
+        to,
+        subject,
+        status: 'FAILED',
+        provider: 'Brevo Official API v3',
+        error: err.message,
+        code,
+        note: 'Brevo REST API v3 network error.',
+      });
     }
   }
 
