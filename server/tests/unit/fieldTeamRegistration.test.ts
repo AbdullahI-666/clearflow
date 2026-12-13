@@ -116,7 +116,10 @@ describe('PB-41 Field Team Registration, Pakistani CNIC & Admin Approval', () =>
 
   it('Pending registration blocks login, notifies Admin, masks CNIC in list, hides CNIC from non-admin, and approves -> allows login', async () => {
     const email = `worker.approve.${Date.now()}@clearflow.pk`;
-    const fd = buildFieldTeamFormData({ email, cnic: '35202-3334567-1' });
+    const rand7 = String(Math.floor(1000000 + Math.random() * 8999999));
+    const cnicDashed = `35202-${rand7}-1`;
+    const cnicPlain = `35202${rand7}1`;
+    const fd = buildFieldTeamFormData({ email, cnic: cnicDashed });
     const regRes = await fetch(`${baseUrl}/api/auth/register`, { method: 'POST', body: fd });
     expect(regRes.status).toBe(201);
     const regBody = (await regRes.json()) as any;
@@ -133,7 +136,7 @@ describe('PB-41 Field Team Registration, Pakistani CNIC & Admin Approval', () =>
       method: 'POST',
       body: buildFieldTeamFormData({
         email: `dup.${Date.now()}@clearflow.pk`,
-        cnic: '3520233345671',
+        cnic: cnicPlain,
       }),
     });
     expect(dupRes.status).toBe(409);
@@ -186,7 +189,7 @@ describe('PB-41 Field Team Registration, Pakistani CNIC & Admin Approval', () =>
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     const detailBody = (await detailRes.json()) as any;
-    expect(detailBody.data.cnic).toBe('35202-3334567-1');
+    expect(detailBody.data.cnic).toBe(cnicDashed);
     expect(detailBody.data.hasCnicFront).toBe(true);
 
     const fileRes = await fetch(`${baseUrl}/api/admin/field-team-registrations/${userId}/files/front`, {
@@ -217,7 +220,7 @@ describe('PB-41 Field Team Registration, Pakistani CNIC & Admin Approval', () =>
     const email = `worker.reject.${Date.now()}@clearflow.pk`;
     const regRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
-      body: buildFieldTeamFormData({ email, cnic: '35202-4434567-2' }),
+      body: buildFieldTeamFormData({ email, cnic: `35202-${String(Math.floor(1000000 + Math.random() * 8999999))}-2` }),
     });
     const regBody = (await regRes.json()) as any;
     const userId = regBody.data.userId;

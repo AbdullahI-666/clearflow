@@ -56,6 +56,9 @@ const getTransporter = () => {
         user: env.SMTP_USER,
         pass: env.SMTP_PASS,
       },
+      connectionTimeout: 5000,
+      greetingTimeout: 5000,
+      socketTimeout: 8000,
       tls: {
         rejectUnauthorized: false,
       },
@@ -89,6 +92,7 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
     try {
       const response = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
+        signal: AbortSignal.timeout(6000),
         headers: {
           accept: 'application/json',
           'api-key': env.BREVO_API_KEY,

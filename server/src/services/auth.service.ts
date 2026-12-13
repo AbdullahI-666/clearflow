@@ -1092,7 +1092,7 @@ export const login = async (
     if (idx >= 0) allAdmins[idx] = existingAdmin;
     writeRegisteredAdmins(allAdmins);
 
-    await sendVerificationEmail(existingAdmin.email, existingAdmin.name, verificationCode, undefined, originBaseUrl);
+    await Promise.race([sendVerificationEmail(existingAdmin.email, existingAdmin.name, verificationCode, undefined, originBaseUrl).catch(() => null), new Promise((r) => setTimeout(r, 3500))]);
 
     return {
       requires2FA: true,
@@ -1167,7 +1167,7 @@ export const login = async (
     memUser.verificationCodeExpiry = new Date(Date.now() + 15 * 60 * 1000);
     savePersistedUsers();
 
-    await sendVerificationEmail(memUser.email, memUser.name, verificationCode, undefined, originBaseUrl, memUser.role);
+    await Promise.race([sendVerificationEmail(memUser.email, memUser.name, verificationCode, undefined, originBaseUrl, memUser.role).catch(() => null), new Promise((r) => setTimeout(r, 3500))]);
 
     return {
       requires2FA: true,
@@ -1246,7 +1246,7 @@ export const login = async (
       await dbQuery('UPDATE users SET verification_code = $1, verification_code_expiry = $2 WHERE id = $3', [verificationCode, expiry, user._id]);
     } catch (_) {}
 
-    await sendVerificationEmail(user.email, user.name, verificationCode, undefined, originBaseUrl, user.role);
+    await Promise.race([sendVerificationEmail(user.email, user.name, verificationCode, undefined, originBaseUrl, user.role).catch(() => null), new Promise((r) => setTimeout(r, 3500))]);
 
     return {
       requires2FA: true,
@@ -1281,7 +1281,7 @@ export const login = async (
     if (idx >= 0) allAdmins[idx] = newAdmin;
     writeRegisteredAdmins(allAdmins);
 
-    await sendVerificationEmail(newAdmin.email, newAdmin.name, verificationCode, undefined, originBaseUrl);
+    await Promise.race([sendVerificationEmail(newAdmin.email, newAdmin.name, verificationCode, undefined, originBaseUrl).catch(() => null), new Promise((r) => setTimeout(r, 3500))]);
 
     return {
       requires2FA: true,
@@ -1639,7 +1639,7 @@ export const resendLoginCode = async (email: string, originBaseUrl?: string) => 
     if (idx >= 0) allAdmins[idx] = admin;
     writeRegisteredAdmins(allAdmins);
 
-    await sendVerificationEmail(admin.email, admin.name, verificationCode, undefined, originBaseUrl);
+    await Promise.race([sendVerificationEmail(admin.email, admin.name, verificationCode, undefined, originBaseUrl).catch(() => null), new Promise((r) => setTimeout(r, 3500))]);
     return {
       message: 'A new 4-digit verification code has been sent to your email.',
       codeHint: verificationCode,
@@ -1669,7 +1669,7 @@ export const resendLoginCode = async (email: string, originBaseUrl?: string) => 
     memUser.verificationCodeExpiry = new Date(Date.now() + 15 * 60 * 1000);
     savePersistedUsers();
 
-    await sendVerificationEmail(memUser.email, memUser.name, verificationCode, undefined, originBaseUrl, memUser.role);
+    await Promise.race([sendVerificationEmail(memUser.email, memUser.name, verificationCode, undefined, originBaseUrl, memUser.role).catch(() => null), new Promise((r) => setTimeout(r, 3500))]);
     return {
       message: 'A new 4-digit verification code has been sent to your email.',
       codeHint: verificationCode,
@@ -1687,7 +1687,7 @@ export const resendLoginCode = async (email: string, originBaseUrl?: string) => 
         IN_MEMORY_USERS.push({ ...dbUser, verificationCode, verificationCodeExpiry: expiry });
         savePersistedUsers();
 
-        await sendVerificationEmail(dbUser.email, dbUser.name, verificationCode, undefined, originBaseUrl, dbUser.role);
+        await Promise.race([sendVerificationEmail(dbUser.email, dbUser.name, verificationCode, undefined, originBaseUrl, dbUser.role).catch(() => null), new Promise((r) => setTimeout(r, 3500))]);
         return {
           message: 'A new 4-digit verification code has been sent to your email.',
           codeHint: verificationCode,
