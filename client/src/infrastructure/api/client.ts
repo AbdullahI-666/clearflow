@@ -23,11 +23,16 @@ const resolveApiBaseUrl = (): string => {
 
 export const apiClient = axios.create({
   baseURL: resolveApiBaseUrl(),
-  timeout: isLocalHost() ? 30000 : 60000,
+  timeout: isLocalHost() ? 30000 : 90000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+export const wakeBackend = () => {
+  if (isLocalHost()) return;
+  apiClient.get('/health', { timeout: 90000 }).catch(() => null);
+};
 
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('clearflow_token');

@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-do
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import { Mail, Lock, Eye, EyeClosed, ArrowRight, Leaf, KeyRound, Loader2, ShieldAlert, AlertTriangle, Shield, User, Wrench, UserPlus } from 'lucide-react';
 import { useAuth } from '@/entities/user/hooks/useAuth';
-import { apiClient } from '@/infrastructure/api/client';
+import { apiClient, wakeBackend } from '@/infrastructure/api/client';
 import { ENDPOINTS } from '@/infrastructure/api/endpoints';
 import { toast } from 'sonner';
 import { ShaderBackground } from '@/components/ui/green-shader';
@@ -404,6 +404,10 @@ export function SignInCard2() {
     }
   };
 
+  useEffect(() => {
+    wakeBackend();
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -427,12 +431,29 @@ export function SignInCard2() {
     setIsLoading(true);
 
     try {
-      const response = await apiClient.post(ENDPOINTS.AUTH.LOGIN, {
+      const loginPayload = {
         email: trimmedIdentifier,
         password,
         rememberMe,
         deviceId: getClientDeviceId(),
-      });
+      };
+
+      let response;
+      try {
+        response = await apiClient.post(ENDPOINTS.AUTH.LOGIN, loginPayload);
+      } catch (firstErr: any) {
+        const transient =
+          !firstErr?.response ||
+          firstErr?.code === 'ECONNABORTED' ||
+          firstErr?.message?.includes('timeout') ||
+          firstErr?.message?.includes('Network Error') ||
+          [502, 503, 504].includes(firstErr?.response?.status);
+        if (!transient) throw firstErr;
+        // Cold-start wakeup retry
+        toast.info('Waking up ClearFlow server, retrying sign-in...', { duration: 3000 });
+        await apiClient.get('/health', { timeout: 90000 }).catch(() => null);
+        response = await apiClient.post(ENDPOINTS.AUTH.LOGIN, loginPayload);
+      }
 
       if (response.data?.success && response.data?.data) {
         // If 2FA security verification code is required
