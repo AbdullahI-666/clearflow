@@ -466,7 +466,11 @@ export function SignInCard2() {
     } catch (err: any) {
       const isNetworkOrTimeout = !err.response || err.code === 'ECONNABORTED' || err.message?.includes('timeout') || err.message?.includes('Network Error');
       const status = err.response?.status;
-      const msg = err.response?.data?.message || (isNetworkOrTimeout ? 'Unable to connect to backend. Please ensure the local server is running on port 3000.' : 'Invalid email or password.');
+      const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+      const networkMsg = isLocalhost
+        ? 'Unable to connect to backend. Please ensure the local server is running on port 3000.'
+        : 'Unable to reach the ClearFlow server. The backend may be waking up—please wait a few seconds and try again.';
+      const msg = err.response?.data?.message || (isNetworkOrTimeout ? networkMsg : 'Invalid email or password.');
 
       if (status === 404 || msg.toLowerCase().includes('register yourself first') || msg.toLowerCase().includes('no account found')) {
         setIsNotRegistered(true);

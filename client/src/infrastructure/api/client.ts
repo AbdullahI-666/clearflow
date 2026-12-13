@@ -8,20 +8,22 @@ export const clearApiCache = () => {
   apiCache.clear();
 };
 
+const isLocalHost = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host.startsWith('192.168.') || host.startsWith('10.');
+};
+
 const resolveApiBaseUrl = (): string => {
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    // On localhost, 127.0.0.1, or local IP, always use local /api directly
-    if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host.startsWith('192.168.') || host.startsWith('10.')) {
-      return '/api';
-    }
+  if (isLocalHost()) {
+    return '/api';
   }
   return import.meta.env.VITE_API_URL || '/api';
 };
 
 export const apiClient = axios.create({
   baseURL: resolveApiBaseUrl(),
-  timeout: 30000,
+  timeout: isLocalHost() ? 30000 : 60000,
   headers: {
     'Content-Type': 'application/json',
   },
