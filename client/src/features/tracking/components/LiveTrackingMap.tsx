@@ -1063,14 +1063,17 @@ export const LiveTrackingMap = () => {
 
   const handleTrackMyDevice = async () => {
     setIsLocatingUser(true);
+    setSearchQuery('');
+    setGeocodedLocation(null);
+    setSelectedTeam(null);
     try {
       const loc = await getCurrentPositionResilient();
       setUserLocation({ lat: loc.lat, lng: loc.lng, accuracy: loc.accuracy });
       setPanCoords([loc.lat, loc.lng]);
       if (loc.isApproximate) {
-        toast.info('Approximate location detected via network (enable browser GPS for exact pin)');
+        toast.info('Approximate live location detected via network (allow browser GPS for exact pin)');
       } else {
-        toast.success('Live GPS location detected');
+        toast.success(`Live GPS location detected (${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)})`);
       }
     } catch (err: any) {
       toast.error(err?.message || 'Could not detect location. Please allow location permissions.');
@@ -1078,6 +1081,21 @@ export const LiveTrackingMap = () => {
       setIsLocatingUser(false);
     }
   };
+
+  // Auto-detect live user location on mount
+  useEffect(() => {
+    let active = true;
+    getCurrentPositionResilient()
+      .then((loc) => {
+        if (!active) return;
+        setUserLocation({ lat: loc.lat, lng: loc.lng, accuracy: loc.accuracy });
+        setPanCoords([loc.lat, loc.lng]);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 1. Resolve searched address or landmark (preset + visible clients + work orders + dynamic geocoding)
   const searchedLocationMatch = useMemo<LocationMatch | null>(() => {
@@ -2043,7 +2061,7 @@ export const LiveTrackingMap = () => {
         </MapContainer>
 
         {/* Google Maps Layer Switcher & Default Role Location Re-Center */}
-        <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+        <div className="absolute top-3 left-3 z-[1000] flex items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -2061,25 +2079,24 @@ export const LiveTrackingMap = () => {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => {
-              setSearchQuery('');
-              setGeocodedLocation(null);
-              setSelectedTeam(null);
-              setPanCoords([roleLocation.lat, roleLocation.lng]);
-              toast.success(`Centered on My Location: ${roleLocation.address}`);
-            }}
+            onClick={handleTrackMyDevice}
+            disabled={isLocatingUser}
             className={`bg-white/95 backdrop-blur-sm border-gray-200 text-gray-800 text-xs shadow-md cursor-pointer h-7 px-2.5 font-medium ${
               isClientRole ? 'hover:bg-teal-50 hover:text-teal-700' : isFieldRole ? 'hover:bg-amber-50 hover:text-amber-800' : 'hover:bg-purple-50 hover:text-purple-700'
             }`}
-            title="Re-center map on default location"
+            title="Detect and center map on your live GPS location"
           >
-            <Crosshair className={`w-3.5 h-3.5 mr-1 ${isClientRole ? 'text-teal-600' : isFieldRole ? 'text-amber-600' : 'text-purple-600'}`} />
-            <span>My Location</span>
+            {isLocatingUser ? (
+              <Loader2 className={`w-3.5 h-3.5 mr-1 animate-spin ${isClientRole ? 'text-teal-600' : isFieldRole ? 'text-amber-600' : 'text-purple-600'}`} />
+            ) : (
+              <Crosshair className={`w-3.5 h-3.5 mr-1 ${isClientRole ? 'text-teal-600' : isFieldRole ? 'text-amber-600' : 'text-purple-600'}`} />
+            )}
+            <span>{isLocatingUser ? 'Locating...' : 'My Location'}</span>
           </Button>
         </div>
 
         {/* Google Maps Branding Badge */}
-        <div className="absolute bottom-2 left-2 z-10 bg-white/90 backdrop-blur-sm text-gray-700 px-2.5 py-1 rounded text-[11px] font-semibold flex items-center gap-1.5 shadow-sm border border-gray-200">
+        <div className="absolute bottom-2 left-2 z-[1000] bg-white/90 backdrop-blur-sm text-gray-700 px-2.5 py-1 rounded text-[11px] font-semibold flex items-center gap-1.5 shadow-sm border border-gray-200">
           <span className={isClientRole ? 'text-teal-700 font-bold' : isFieldRole ? 'text-amber-700 font-bold' : 'text-purple-700 font-bold'}>Google Maps Live</span>
           <span>• {mapType === 'roadmap' ? 'Roadmap' : 'Satellite Hybrid'}</span>
         </div>
