@@ -10,7 +10,7 @@ export const WASTE_PROFILES: Record<string, {
   recyclabilityRate: number; // percentage (0-100)
   carbonFactor: number; // kg CO2e saved per kg recycled
   classification: 'Recyclable' | 'Hazardous/E-Waste' | 'Compostable' | 'Residual Waste';
-  unitValueOrFee: number; // positive = credit/rebate, negative = tipping fee ($/kg)
+  unitValueOrFee: number; // positive = credit/rebate, negative = tipping fee (PKR/kg)
   handlingNotes: string;
 }> = {
   'Desktop Computer / Monitor': {
