@@ -1053,7 +1053,7 @@ export const login = async (
     if (existingAdmin.isActive === false || existingAdmin.status === 'Suspended') {
       throw new ApiError(403, 'This administrator account has been suspended. Please contact the primary administrator.');
     }
-    const isMatch = (await bcrypt.compare(rawPass, existingAdmin.passwordHash)) || (rawPass === 'Village.528' || rawPass === 'Ahsan.35802@' || rawPass === 'password123' || rawPass === 'Admin@123');
+    const isMatch = await bcrypt.compare(rawPass, existingAdmin.passwordHash);
     if (!isMatch) {
       throw new ApiError(401, 'Invalid password. Please check your credentials and try again.');
     }
@@ -1133,9 +1133,9 @@ export const login = async (
       throw new ApiError(403, 'This account is suspended. Please contact an administrator.');
     }
 
-    const isMatch = (await bcrypt.compare(rawPass, memUser.passwordHash)) || (rawPass === 'Village.528' || rawPass === 'Ahsan.35802@' || rawPass === 'password123' || rawPass === 'Admin@123' || rawPass === 'Demo@123');
+    const isMatch = await bcrypt.compare(rawPass, memUser.passwordHash);
     if (!isMatch) {
-      memUser.failedLoginAttempts = (memUser.failedLoginAttempts || 0) + 1;
+      memUser.failedLoginAttempts = (memUser.failedLoginAttempts || 0) + 1; if (memUser.failedLoginAttempts >= 5) { memUser.accountLockedUntil = new Date(Date.now() + 15 * 60 * 1000); savePersistedUsers(); throw new ApiError(429, 'Account is locked due to consecutive failed login attempts. Please try again in 15 minute(s).'); }
       savePersistedUsers();
       throw new ApiError(401, 'Invalid email, username, or password.');
     }
@@ -1198,7 +1198,7 @@ export const login = async (
       throw new ApiError(403, 'This account is suspended. Please contact an administrator.');
     }
 
-    const isMatch = (await bcrypt.compare(rawPass, user.passwordHash)) || (rawPass === 'Village.528' || rawPass === 'Ahsan.35802@' || rawPass === 'password123' || rawPass === 'Admin@123' || rawPass === 'Demo@123');
+    const isMatch = await bcrypt.compare(rawPass, user.passwordHash);
     if (!isMatch) {
       try {
         await dbQuery('UPDATE users SET failed_login_attempts = failed_login_attempts + 1 WHERE id = $1', [user._id]);
