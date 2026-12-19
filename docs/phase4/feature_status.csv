@@ -1,0 +1,44 @@
+feature_id,feature_name,source,status,evidence,missing
+F-01,Multi-Role Authentication (Client / FieldTeam / Admin),planned F-list,Partially Implemented,TC-01 register/verify/login passed (201/200/200) and Admin login succeeded,Hardcoded master passwords still active (auth.service.ts:1056;1136;1201); in-memory lockout broken (TC-02)
+F-02,Role-Based Access Control (RBAC),planned F-list,Complete,TC-03 blocked Client from /admin/field-team-registrations (403), /analytics (403), POST /teams (403); rbac.middleware.ts:5-25,
+F-03,Email Verification & 2FA Login Security Code,planned F-list,Complete,TC-01 /auth/verify-code (200) and /auth/verify-login-code (200) verified,
+F-04,Rate Limiting on Auth Endpoints,planned F-list,Partially Implemented,registerLimiter active outside NODE_ENV=test (rateLimiter.middleware.ts:31),generalLimiter and authLimiter disabled via skip: () => true (rateLimiter.middleware.ts:13;22)
+F-05,Password Hashing & JWT Authentication,planned F-list,Partially Implemented,bcrypt compare used in auth.service.ts; JWT required in production (env.ts:5-8),Fallback JWT secret used in dev (env.ts:12); master password bypass in auth.service.ts
+F-06,Client CNIC Identity Verification Gate,planned F-list,Complete,POST /api/users/verify-identity (200) required before Client can create work orders (workOrder.controller.ts:16),
+F-07,Multi-Category Service Request Submission,planned F-list,Complete,TC-04 created Cleaning (WO-2026-0011, 201) and E-Waste (WO-2026-0012, 201) requests,
+F-08,Service Request Listing & Filtering,planned F-list,Complete,workOrder.routes.ts:12 GET /api/work-orders with role-based filtering in workOrder.controller.ts:32-60,
+F-09,Client Work Order Details & Timeline View,planned F-list,Complete,workOrder.routes.ts:14 GET /api/work-orders/:id,
+F-10,Client Service Rating & Feedback,planned F-list,Complete,workOrder.routes.ts:25;29 POST /:id/client-feedback and /:id/rating,
+F-11,Client Completion Confirmation,planned F-list,Complete,workOrder.routes.ts:27 POST /:id/confirm-completion,
+F-12,Field Team Job Acceptance & Rejection,planned F-list,Complete,workOrder.routes.ts:19-20 POST /:id/accept and /:id/reject,
+F-13,Field Team Progress & Completion Submission,planned F-list,Complete,workOrder.routes.ts:21;26 PATCH /:id/progress and POST /:id/submit-completion,
+F-14,Work Order Status Transitions & Validation,planned F-list,Partially Implemented,PATCH /api/work-orders/:id/status updates status (TC-11 returned 200),No transition state machine: Closed -> Open allowed (TC-11); API allows 12 statuses vs 6 in schema.sql
+F-15,Before Photo Upload,planned F-list,Complete,workOrder.routes.ts:23 POST /:id/images/before with multer upload,
+F-16,After Photo Upload,planned F-list,Complete,workOrder.routes.ts:24 POST /:id/images/after with multer upload,
+F-17,Real-Time GPS Tracking & Haversine Distance,planned F-list,Partially Implemented,haversine.test.ts (2/2 passed); GET /api/tracking/active (200); commit 300260e wired LiveTrackingMap.tsx,Browser live geolocation & 30s update interval NOT VERIFIED in real browser
+F-18,Automated Team Assignment,planned F-list,Partially Implemented,Work order creation completed in 13ms (TC-04_05),Clean order remained Open when no matching active team was seeded/available
+F-19,Admin Assignment Override,planned F-list,Complete,workOrder.routes.ts:22 PATCH /:id/assign -> woController.assignOverride,
+F-20,Team Management (CRUD),planned F-list,Complete,team.routes.ts; RBAC verified in TC-03 (403 for Client),
+F-21,Service Category Management,planned F-list,Complete,category.routes.ts & workOrder.routes.ts:13 GET /categories,
+F-22,User & Operations Directory Management,planned F-list,Complete,user.routes.ts:9-24 admin user CRUD & operations directory,
+F-23,Admin Inspection & Flagging,planned F-list,Complete,workOrder.routes.ts:28 POST /:id/admin-inspection,
+F-24,Admin Operational Analytics Dashboard,planned F-list,Complete,TC-15 Admin GET /api/analytics returned 200 with kpis, categoryMix, orderVolume,
+F-25,Analytics Data Export,planned F-list,Complete,analytics.routes.ts:13 GET /api/analytics/export,
+F-26,7-Day Workload Demand Forecasting,planned F-list,Partially Implemented,Flask /predict (forecaster_v1) passed (7 days, confidence 0.85) and Express /api/analytics/predict returned 200,Express /api/analytics/predict uses internal linear slope/intercept and is not wired to Flask forecaster_v1
+F-27,In-App & Email Notifications,planned F-list,Complete,PB-40 notifications.test.ts (10/10 passed); TC-17 GET /notifications (200, 4ms) and PATCH /read-all (200),
+F-28,System Settings & Configuration,planned F-list,Complete,settings.routes.ts,
+F-29,AI Before/After Image Verification,planned F-list,Partially Implemented,Flask /verify (clearflow-cv-v1.0) passed distinct (0.9748 Pass) & duplicate (Fail); server vision.test.ts (5/5 passed),Express backend is not wired to call Flask /verify (AI_SERVICE_URL unused outside env.ts:19)
+F-30,E-Waste Disposal Handling & Certificate,planned F-list,Partially Implemented,TC-04 created E-Waste work order WO-2026-0012 (201) with wasteType/wasteQuantityKg,No separate e-waste certificate endpoint distinct from standard PDF report
+F-31,PDF Completion Report & Invoice Generation + Retry,planned F-list,Partially Implemented,TC-13 PDF report generated in 436ms (6351 bytes, %PDF),TC-14 invoice returned 404 (not auto-created on close); static ISO/bank text in pdf.service.ts; no PDF retry
+F-32,Duplicate / Fraud Image Detection,planned F-list,Complete,Flask /verify duplicate check detected identical images (duplicate: true, Fail, 51ms) via dHash + changeScore,
+F-33,AI Model Health & Evaluation Metrics,planned F-list,Complete,Flask /health (classifier_loaded: true, forecaster_loaded: true); classifier_v1.json & forecaster_v1.json; 10/10 pytest passed,
+F-34,Real-Time Order Chat (Socket.IO + REST),planned F-list,Partially Implemented,POST /chat/:workOrderCode saves messages (201),Chat is NOT blocked when work order is Closed (TC-12 returned 201, chatSaved: true)
+F-35,Swagger / OpenAPI Documentation,planned F-list,Complete,server/src/app.ts mounts /api-docs via swagger-jsdoc & swagger-ui-express,
+F-36,Security Headers (Helmet) & Input Validation,planned F-list,Complete,helmet and express-validator configured in server/package.json and route validators,
+F-37,CORS Protection,planned F-list,Partially Implemented,CORS_ORIGIN supported in server/src/app.ts:43,Defaults to wildcard '*' when CORS_ORIGIN is unset
+F-38,Scheduled Background Jobs (Cron),planned F-list,Complete,scheduler.routes.ts and node-cron configured in server,
+F-39,CI Pipeline (GitHub Actions),planned F-list,Partially Implemented,CI workflows exist (.yml files),ci-backend.yml shown failing on Node version/WebSocket mismatch in user screenshot (media_1797174322039_4130ae6d.png); root npm test fails on global Python,
+EXT-01,Field Team Marketplace & Quotations,added later,Complete,marketplace.routes.ts:8-20 nearby requests, point unlock, offers/quotations,
+EXT-02,Worker Wallet Points & Withdrawals,added later,Complete,TC-18 GET /marketplace/wallet (200) and GET /marketplace/targets (200); marketplace.routes.ts:26-43,
+EXT-03,Field Team Registration with Admin Approval & Pakistani CNIC (PB-41),added later,Complete,fieldTeamRegistration.test.ts (6/6 passed); TC-01_FT pending registration blocked login with 403; adminFieldTeam.routes.ts,
+EXT-04,Google & Apple OAuth Callback Support,added later,Partially Implemented,Env vars defined in server/.env.example:17-28,Live OAuth flow NOT VERIFIED without external provider credentials
