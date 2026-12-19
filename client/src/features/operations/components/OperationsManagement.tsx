@@ -2916,7 +2916,7 @@ export const OperationsManagement = () => {
               </p>
               <Input
                 type="password"
-                placeholder="Enter Admin 1 password (e.g. Admin@123)"
+                placeholder="Enter Admin 1 password"
                 value={adminPasswordInput}
                 onChange={(e) => setAdminPasswordInput(e.target.value)}
                 className="bg-white text-xs border-red-300 focus:border-red-500 rounded-xl"

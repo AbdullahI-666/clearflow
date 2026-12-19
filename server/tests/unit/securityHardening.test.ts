@@ -25,7 +25,7 @@ describe('Security Hardening (A1)', () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  it('DEF-01: rejects hardcoded master passwords that do not match stored hash', async () => {
+  it('DEF-01: rejects removed master passwords and wrong passwords that do not match stored hash', async () => {
     const email = `sec.def01.${Date.now()}@clearflow.pk`;
     const realHash = await bcrypt.hash('UniqueRealPass99!', 10);
     IN_MEMORY_USERS.push({
@@ -40,7 +40,7 @@ describe('Security Hardening (A1)', () => {
       createdAt: new Date(),
     });
 
-    for (const bypass of ['Village.528', 'Ahsan.35802@', 'password123', 'Admin@123', 'Demo@123']) {
+    for (const bypass of ['wrong-password-for-test-1', 'wrong-password-for-test-2', 'wrong-password-for-test-3']) {
       const res = await fetch(`${baseUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

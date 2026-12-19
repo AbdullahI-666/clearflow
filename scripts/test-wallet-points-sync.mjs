@@ -13,7 +13,7 @@ async function runPointsSyncTest() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email: 'field@clearflow.com',
-        password: 'Demo@123',
+        password: (process.env.DEMO_PASSWORD || ''),
       }),
     });
     const workerJson = await workerRes.json();
@@ -71,7 +71,7 @@ async function runPointsSyncTest() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email: 'admin@clearflow.com',
-        password: 'Admin@123',
+        password: (process.env.DEMO_PASSWORD || ''),
       }),
     });
     const adminJson = await adminRes.json();

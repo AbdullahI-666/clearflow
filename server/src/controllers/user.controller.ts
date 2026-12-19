@@ -1208,11 +1208,11 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
     if (!isCallerDefaultAdmin) {
       throw new ApiError(403, 'Permission denied. Only the Primary Administrator can delete administrator accounts.');
     }
-    const adminPassword = (req.body?.adminPassword || req.headers['x-admin-password'] || (req.query as any)?.adminPassword || '').trim();
-    const primaryAdmin = DEMO_USERS.find(d => isDefaultAdminUser(d._id) || isDefaultAdminUser(d.email));
-    const expectedPass = (primaryAdmin?.password || 'Admin@123').trim();
+    const adminPassword = String(req.body?.adminPassword || req.headers['x-admin-password'] || (req.query as any)?.adminPassword || '').trim();
+    const primaryAdmin = getRegisteredAdmins().find(a => a.isPrimary || isDefaultAdminUser(a._id) || isDefaultAdminUser(a.email));
+    const isAdminPassValid = Boolean(adminPassword && primaryAdmin?.passwordHash && await bcrypt.compare(adminPassword, primaryAdmin.passwordHash));
 
-    if (!adminPassword || adminPassword !== expectedPass) {
+    if (!isAdminPassValid) {
       throw new ApiError(403, 'Invalid Primary Administrator password. Administrator deletion denied.');
     }
   }

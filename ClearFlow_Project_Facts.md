@@ -232,7 +232,7 @@ Versions extracted directly from manifest and lockfiles:
 
 #### Server (`server/src/config/env.ts:10-48`)
 1. `PORT` (default `3000`)
-2. `JWT_SECRET` (default `fallback_secret_key_clearflow_2026`)
+2. `JWT_SECRET` (default `<removed-jwt-fallback>`)
 3. `JWT_EXPIRES_IN` (default `24h`)
 4. `CLOUDINARY_CLOUD_NAME`
 5. `CLOUDINARY_API_KEY`
@@ -1122,7 +1122,7 @@ ai-service\tests\test_routes.py ....                                     [100%]
 | **Security Headers** | In Place | `helmet()` middleware enabled in `server/src/app.ts:25`. |
 | **CORS Policy** | Permissive | `cors({ origin: env.CORS_ORIGIN || '*', credentials: true })` in `server/src/app.ts:27`. Defaults to wildcard `*`. |
 | **Secrets in Repository** | Present Locally | `server/.env` exists on disk (ignored by `.gitignore`). `server/.env.example` is tracked with dummy defaults. |
-| **Hardcoded Credentials** | Present in Code | `server/src/services/auth.service.ts:27-61` contains hardcoded passwords (`Admin@123`, `Demo@123`) for 5 demo accounts. |
+| **Hardcoded Credentials** | Present in Code | `server/src/services/auth.service.ts:27-61` contains hardcoded passwords (`removed master password`, `removed master password`) for 5 demo accounts. |
 | **IDOR Protection** | In Place | `report.controller.ts:35-43, 80-87` and `workOrder.controller.ts:98-105` verify that requesting clients can only access or rate their own work orders. |
 
 ---
