@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import http from 'http';
 import { SignJWT } from 'jose';
 import app from '../../src/app.js';
@@ -148,9 +148,80 @@ describe('Workflow Integrity (A2)', () => {
   });
 
   it('DEF-06: verifyServiceQuality falls back safely to Express libvips when Flask AI service is unavailable', async () => {
-    const res = await verifyServiceQuality(undefined, undefined, undefined, 0.75);
-    expect(res).toBeDefined();
-    expect(typeof res.confidenceScore).toBe('number');
-    expect(['Pass', 'Fail', 'Flagged']).toContain(res.result);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('flask_down'));
+    try {
+      const res: any = await verifyServiceQuality(undefined, 'https://example.com/a.jpg', 'https://example.com/b.jpg', 0.75);
+      expect(res).toBeDefined();
+      expect(res.source).toBe('fallback');
+      expect(typeof res.confidenceScore).toBe('number');
+      expect(['Pass', 'Fail', 'Flagged']).toContain(res.result);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('T4: verifyServiceQuality returns source="flask" when Flask /verify succeeds', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          result: 'Pass',
+          confidenceScore: 0.96,
+          cleanProbability: 0.96,
+          modelVersion: 'clearflow-cv-v1.0',
+          processingTimeMs: 42,
+          details: { duplicate: false, changeScore: 0.55, reason: 'Mock Flask clean pass' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    try {
+      const res: any = await verifyServiceQuality(undefined, 'https://example.com/a.jpg', 'https://example.com/b.jpg', 0.75);
+      expect(res.source).toBe('flask');
+      expect(res.result).toBe('Pass');
+      expect(res.confidenceScore).toBe(0.96);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('T4: generateWorkloadForecast returns source="flask" when Flask /predict succeeds and source="fallback" when down', async () => {
+    const { generateWorkloadForecast } = await import('../../src/services/ai.service.js');
+
+    const okSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          modelVersion: 'clearflow-forecaster-v1.0',
+          method: 'forecaster_v1',
+          overallConfidence: 0.85,
+          dataPointsUsed: 7,
+          forecast: Array.from({ length: 7 }, (_, i) => ({
+            date: `2026-12-${String(20 + i).padStart(2, '0')}`,
+            dayOfWeek: 'Monday',
+            predictedRequests: 35,
+            recommendedStaff: 8,
+            confidence: 0.85,
+          })),
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    try {
+      const flaskFc: any = await generateWorkloadForecast();
+      expect(flaskFc.source).toBe('flask');
+      expect(flaskFc.forecast).toHaveLength(7);
+      expect(flaskFc.method).toBe('forecaster_v1');
+    } finally {
+      okSpy.mockRestore();
+    }
+
+    const downSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    try {
+      const fallbackFc: any = await generateWorkloadForecast();
+      expect(fallbackFc.source).toBe('fallback');
+      expect(fallbackFc.forecast).toHaveLength(7);
+      expect(fallbackFc.model).toContain('Fallback');
+    } finally {
+      downSpy.mockRestore();
+    }
   });
 });
