@@ -370,12 +370,12 @@ export const WorkOrderDetail = () => {
     setIsMarkingDone(true);
     try {
       const res = await apiClient.patch(ENDPOINTS.WORK_ORDERS.UPDATE_STATUS(id), {
-        status: 'Completed',
+        status: 'Closed',
       });
       if (res.data?.success) {
         setWorkOrder((prev: any) => prev ? {
           ...prev,
-          status: 'Completed',
+          status: 'Closed',
           progressStage: 'Service Completed & Client Verified',
           progressPercentage: 100
         } : prev);
@@ -1387,10 +1387,10 @@ export const WorkOrderDetail = () => {
                   size="sm"
                   onClick={async () => {
                     try {
-                      await apiClient.patch(ENDPOINTS.WORK_ORDERS.UPDATE_STATUS(id!), { status: 'Completed' });
+                      await apiClient.patch(ENDPOINTS.WORK_ORDERS.UPDATE_STATUS(id!), { status: 'Closed' });
                       setWorkOrder((prev: any) => prev ? {
                         ...prev,
-                        status: 'Completed',
+                        status: 'Closed',
                         progressStage: 'Service Completed & Approved',
                         progressPercentage: 100
                       } : prev);

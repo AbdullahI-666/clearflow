@@ -1316,7 +1316,7 @@ export const submitWorkerCompletion = async (
   let targetWo: any = null;
   const mockWo = MOCK_WORK_ORDERS.find(w => w._id === id || w.workOrderCode === id);
   if (mockWo) {
-    mockWo.status = 'PendingClientConfirmation' as any;
+    mockWo.status = 'PendingReview' as any;
     mockWo.progressStage = 'Pending Client Confirmation';
     mockWo.progressPercentage = 95;
     (mockWo as any).completedByWorkerAt = new Date();
@@ -1400,7 +1400,7 @@ export const clientConfirmCompletion = async (
   if (mockWo) {
     const isApproved = feedback.satisfaction !== 'ChangesRequested';
     if (isApproved) {
-      mockWo.status = 'Completed' as any;
+      mockWo.status = 'Closed' as any;
       mockWo.progressStage = 'Service Completed & Client Verified';
       mockWo.progressPercentage = 100;
       (mockWo as any).closedAt = new Date();
@@ -1419,7 +1419,7 @@ export const clientConfirmCompletion = async (
         clientName: clientName || 'Client',
       };
     } else {
-      mockWo.status = 'RevisionRequired' as any;
+      mockWo.status = 'Flagged' as any;
       mockWo.progressStage = 'Revision Requested by Client';
       mockWo.progressPercentage = 70;
       (mockWo as any).clientFeedback = {
@@ -1704,7 +1704,7 @@ export const runAdminInspection = async (
       aiConfidenceScore: 0.95,
     };
     if (decision === 'Passed') {
-      mockWo.status = 'Completed' as any;
+      mockWo.status = 'Closed' as any;
       mockWo.progressStage = 'Inspection Passed & Certified';
       mockWo.progressPercentage = 100;
     } else if (decision === 'Flagged') {

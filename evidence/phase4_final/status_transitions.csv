@@ -1,0 +1,18 @@
+screen,action,from,to,allowed,result
+FieldTeamDashboard / WorkOrderDetail,Accept job (POST /accept),Open,Assigned,Yes (Open->Assigned),OK (200)
+FieldTeamDashboard / WorkOrderDetail,Decline job (POST /reject),Assigned,Closed,Yes (via reject handler),OK (200)
+WorkOrderDetail,Client accept counter quote (PATCH /status),Open,Assigned,Yes (Open->Assigned),OK (200)
+WorkOrderDetail,Worker arrived (PATCH /status),Assigned,InProgress,Yes (Assigned->InProgress),OK (200)
+LiveTrackingMap,Auto-arrival / Arrived button (PATCH /status),Assigned,InProgress,Yes (Assigned->InProgress),OK (200)
+WorkOrderDetail,Progress update 1-99% (PATCH /progress),Assigned,InProgress,Yes (Assigned->InProgress),OK (200)
+WorkOrderDetail,Progress update 100% (PATCH /progress),InProgress,PendingReview,Yes (InProgress->PendingReview),OK (200)
+WorkOrderDetail,Submit worker completion (POST /submit-completion),InProgress,PendingReview,Yes (fixed from PendingClientConfirmation),OK (200 - aligned to enum)
+WorkOrderDetail,Client confirm completion (POST /confirm-completion),PendingReview,Closed,Yes (fixed from Completed),OK (200 - aligned to enum)
+WorkOrderDetail,Client request revision (POST /confirm-completion),PendingReview,Flagged,Yes (fixed from RevisionRequired),OK (200 - aligned to enum)
+WorkOrderDetail,Client Mark Done (PATCH /status),PendingReview,Closed,Yes (fixed from Completed),OK (200 - fixed 400 enum regression)
+WorkOrderDetail,Admin Approve & Complete (PATCH /status),PendingReview,Closed,Yes (fixed from Completed),OK (200 - fixed 400 enum regression)
+WorkOrderDetail,Admin inspection pass (POST /admin-inspection),Flagged,Closed,Yes (fixed from Completed),OK (200 - aligned to enum)
+WorkOrderDetail,Cancel order (PATCH /status),Open/Assigned/InProgress/Flagged,Cancelled,Yes (explicit cancellation rule),OK (200)
+WorkOrderList,Admin assign override (PATCH /assign),Open,Assigned,Yes (Open->Assigned),OK (200)
+WorkOrderDetail (invalid),Illegal reopen (PATCH /status),Closed,Open,No (Closed is terminal),409 Rejected as expected
+WorkOrderDetail (invalid),Illegal skip (PATCH /status),Open,Closed,No (must follow forward flow),409 Rejected as expected

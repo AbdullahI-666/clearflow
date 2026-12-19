@@ -120,6 +120,33 @@ describe('Workflow Integrity (A2)', () => {
     expect(invBuf.slice(0, 4).toString()).toBe('%PDF');
   });
 
+  it('T2: server completion and client confirmation paths emit only unified WORK_ORDER_STATUSES', async () => {
+    const { submitWorkerCompletion, clientConfirmCompletion } = await import('../../src/services/workOrder.service.js');
+    const woId = `t2_${Date.now()}`;
+    MOCK_WORK_ORDERS.push({
+      _id: woId,
+      workOrderCode: `WO-T2-${Date.now()}`,
+      clientId: { _id: '65f000000000000000000002', name: 'Demo Client', email: 'client@clearflow.pk' },
+      teamId: { _id: 't_1', name: 'Demo Crew' },
+      categoryId: { _id: 'cat_1', name: 'Cleaning' },
+      status: 'InProgress',
+      locationAddress: 'Lahore Campus',
+      description: 'T2 state machine enum alignment verification',
+      urgency: 'Medium',
+      createdAt: new Date(),
+    } as any);
+
+    await submitWorkerCompletion(woId, { completionNotes: 'Done cleaning demo lab' }, '65f000000000000000000004');
+    const afterWorker = MOCK_WORK_ORDERS.find((w) => w._id === woId)!;
+    expect(WORK_ORDER_STATUSES).toContain(afterWorker.status);
+    expect(afterWorker.status).toBe('PendingReview');
+
+    await clientConfirmCompletion(woId, { action: 'approve' } as any, '65f000000000000000000002');
+    const afterClient = MOCK_WORK_ORDERS.find((w) => w._id === woId)!;
+    expect(WORK_ORDER_STATUSES).toContain(afterClient.status);
+    expect(afterClient.status).toBe('Closed');
+  });
+
   it('DEF-06: verifyServiceQuality falls back safely to Express libvips when Flask AI service is unavailable', async () => {
     const res = await verifyServiceQuality(undefined, undefined, undefined, 0.75);
     expect(res).toBeDefined();
