@@ -407,7 +407,7 @@ export const RegisterForm = () => {
         <ShaderBackground role={currentTheme.shaderRole} className="absolute inset-0 z-0 pointer-events-auto opacity-90 transition-opacity duration-500" />
         <div className={cn("absolute inset-0 z-0 bg-radial pointer-events-none transition-all duration-500", currentTheme.shaderVignette)} />
         <div className={cn("absolute inset-0 z-0 bg-gradient-to-b pointer-events-none transition-all duration-500", currentTheme.shaderGradient)} />
-        <div className={cn("absolute top-0 left-1/2 transform -translate-x-1/2 w-[110vh] h-[50vh] rounded-b-[50%] blur-[90px] pointer-events-none transition-all duration-500", currentTheme.topGlow)} />
+        <div className={cn("absolute top-0 left-1/2 transform -translate-x-1/2 w-[110vh] max-w-full h-[50vh] rounded-b-[50%] blur-[90px] pointer-events-none transition-all duration-500", currentTheme.topGlow)} />
 
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -474,7 +474,7 @@ export const RegisterForm = () => {
   }
 
   return (
-    <div data-auth-page="true" className={cn("fixed inset-0 w-full min-h-[100dvh] overflow-y-auto flex items-center justify-center p-2 sm:p-3 md:p-4 transition-colors duration-500 select-none", currentTheme.bgPage)}>
+    <div data-auth-page="true" className={cn("fixed inset-0 w-full max-w-full min-h-[100dvh] overflow-x-hidden overflow-y-auto flex items-center justify-center p-2 sm:p-3 md:p-4 transition-colors duration-500 select-none", currentTheme.bgPage)}>
       {/* Interactive WebGL Aurora Role-Themed Shader Background */}
       <ShaderBackground role={currentTheme.shaderRole} className="absolute inset-0 z-0 pointer-events-auto opacity-90 transition-opacity duration-500" />
 
@@ -483,7 +483,7 @@ export const RegisterForm = () => {
       <div className={cn("absolute inset-0 z-0 bg-gradient-to-b pointer-events-none transition-all duration-500", currentTheme.shaderGradient)} />
 
       {/* Top subtle radial glow */}
-      <div className={cn("absolute top-0 left-1/2 transform -translate-x-1/2 w-[110vh] h-[50vh] rounded-b-[50%] blur-[90px] pointer-events-none transition-all duration-500", currentTheme.topGlow)} />
+      <div className={cn("absolute top-0 left-1/2 transform -translate-x-1/2 w-[110vh] max-w-full h-[50vh] rounded-b-[50%] blur-[90px] pointer-events-none transition-all duration-500", currentTheme.topGlow)} />
 
       {/* Main Registration Card - Centered with symmetric top and bottom borders */}
       <motion.div
@@ -641,11 +641,11 @@ export const RegisterForm = () => {
                 {/* Role / Account Type Selector (Glass Pills) */}
                 <div className="space-y-0.5 pt-0.5">
                   <label className="text-[10px] sm:text-[11px] font-semibold text-white/75">Role / Account Type</label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2 min-w-0">
                     <button
                       type="button"
                       onClick={() => handleRoleChange('Client')}
-                      className={`h-7.5 sm:h-8 rounded-xl border text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`min-w-0 h-7.5 sm:h-8 rounded-xl border text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 cursor-pointer ${
                         role === 'Client'
                           ? 'border-teal-400 bg-teal-500/20 text-teal-200 shadow-md shadow-teal-500/20 ring-1 ring-teal-400/40'
                           : 'border-white/15 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white hover:border-white/25'
@@ -658,7 +658,7 @@ export const RegisterForm = () => {
                     <button
                       type="button"
                       onClick={() => handleRoleChange('FieldTeam')}
-                      className={`h-7.5 sm:h-8 rounded-xl border text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`min-w-0 h-7.5 sm:h-8 rounded-xl border text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 cursor-pointer ${
                         role === 'FieldTeam'
                           ? 'border-amber-400 bg-amber-500/20 text-amber-200 shadow-md shadow-amber-500/20 ring-1 ring-amber-400/40'
                           : 'border-white/15 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white hover:border-white/25'
@@ -671,7 +671,7 @@ export const RegisterForm = () => {
                 </div>
 
                 {/* Password & Confirm Password Grid */}
-                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5 min-w-0">
                   {/* Password */}
                   <div className="space-y-0.5">
                     <label className="text-[10px] sm:text-[11px] font-semibold text-white/75">Password</label>

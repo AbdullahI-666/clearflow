@@ -887,6 +887,12 @@ body {
   }
 }
 
+/* 7. Prevent mobile horizontal overflow across auth and dashboard portals */
+html, body, #root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 
 
 

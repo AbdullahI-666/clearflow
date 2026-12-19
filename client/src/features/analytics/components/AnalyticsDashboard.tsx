@@ -353,7 +353,7 @@ export const AnalyticsDashboard = () => {
                 {/* Diversion Rate */}
                 <motion.div
                   whileHover={{ y: -3 }}
-                  className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-purple-200/70 hover:border-purple-400 shadow-2xs hover:shadow-sm text-center min-w-[125px] transition-all"
+                  className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-purple-200/70 hover:border-purple-400 shadow-2xs hover:shadow-sm text-center min-w-0 sm:min-w-[125px] transition-all"
                 >
                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block">Diversion Rate</span>
                   <span className="text-xl font-extrabold text-purple-700 block mt-0.5">88.4%</span>
@@ -371,7 +371,7 @@ export const AnalyticsDashboard = () => {
                 {/* CO2e Offset */}
                 <motion.div
                   whileHover={{ y: -3 }}
-                  className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-purple-200/70 hover:border-purple-400 shadow-2xs hover:shadow-sm text-center min-w-[125px] transition-all"
+                  className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-purple-200/70 hover:border-purple-400 shadow-2xs hover:shadow-sm text-center min-w-0 sm:min-w-[125px] transition-all"
                 >
                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block">CO₂e Offset</span>
                   <span className="text-xl font-extrabold text-indigo-700 block mt-0.5">1,420 kg</span>
@@ -389,7 +389,7 @@ export const AnalyticsDashboard = () => {
                 {/* Recovered Mass */}
                 <motion.div
                   whileHover={{ y: -3 }}
-                  className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-purple-200/70 hover:border-purple-400 shadow-2xs hover:shadow-sm text-center min-w-[125px] transition-all"
+                  className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-purple-200/70 hover:border-purple-400 shadow-2xs hover:shadow-sm text-center min-w-0 sm:min-w-[125px] transition-all"
                 >
                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block">Recovered Mass</span>
                   <span className="text-xl font-extrabold text-purple-800 block mt-0.5">2.4 Tons</span>
@@ -407,7 +407,7 @@ export const AnalyticsDashboard = () => {
                 {/* Trees Equivalent */}
                 <motion.div
                   whileHover={{ y: -3 }}
-                  className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-purple-200/70 hover:border-purple-400 shadow-2xs hover:shadow-sm text-center min-w-[125px] transition-all"
+                  className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-purple-200/70 hover:border-purple-400 shadow-2xs hover:shadow-sm text-center min-w-0 sm:min-w-[125px] transition-all"
                 >
                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block">Trees Equiv.</span>
                   <span className="text-xl font-extrabold text-purple-900 flex items-center justify-center gap-1 mt-0.5">

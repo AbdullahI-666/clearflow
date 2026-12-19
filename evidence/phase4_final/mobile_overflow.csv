@@ -1,0 +1,10 @@
+page,scrollWidth,innerWidth,pass
+/register,375,375,true
+/login,375,375,true
+/verify-email,375,375,true
+/dashboard (Client),375,375,true
+/work-orders,375,375,true
+/tracking,375,375,true
+/wallet,375,375,true
+/notifications,375,375,true
+/admin/field-team-registrations,375,375,true
