@@ -1,0 +1,325 @@
+erDiagram
+  users {
+    UUID id PK
+    TEXT name
+    TEXT email UK
+    TEXT password_hash
+    TEXT role
+    TEXT phone
+    BOOLEAN is_verified
+    BOOLEAN is_active
+    TEXT cnic
+    BOOLEAN cnic_verified
+    TEXT verification_status
+    TEXT registration_status
+    TEXT rejection_reason
+    UUID reviewed_by FK
+    TIMESTAMPTZ reviewed_at
+    TEXT cnic_gender
+    TEXT cnic_front_path
+    TEXT cnic_back_path
+    TEXT profile_photo_path
+    TEXT emergency_contact_name
+    TEXT emergency_contact_phone
+    TEXT applicant_note
+    BOOLEAN consent_accepted
+    TEXT address
+    TEXT city
+    TEXT_arr service_categories
+    TEXT experience_years
+    INTEGER failed_login_attempts
+    TIMESTAMPTZ account_locked_until
+    TEXT verification_token
+    TIMESTAMPTZ verification_token_expiry
+    TEXT verification_code
+    TIMESTAMPTZ verification_code_expiry
+    TEXT reset_password_token
+    TIMESTAMPTZ reset_password_expiry
+    TEXT reset_password_code
+    TIMESTAMPTZ reset_password_code_expiry
+    TIMESTAMPTZ created_at
+    TIMESTAMPTZ updated_at
+  }
+  service_categories {
+    UUID id PK
+    TEXT name UK
+    TEXT description
+    BOOLEAN is_paid
+    BOOLEAN is_waste
+    TEXT icon_url
+    NUMERIC base_price
+    TIMESTAMPTZ created_at
+    TIMESTAMPTZ updated_at
+  }
+  field_teams {
+    UUID id PK
+    TEXT name
+    UUID category_id FK
+    NUMERIC zone_lat
+    NUMERIC zone_lng
+    NUMERIC zone_radius_km
+    BOOLEAN is_active
+    NUMERIC average_rating
+    INTEGER total_jobs_completed
+    INTEGER active_order_count
+    TIMESTAMPTZ created_at
+    TIMESTAMPTZ updated_at
+  }
+  field_team_members {
+    UUID team_id FK
+    UUID user_id FK
+  }
+  work_orders {
+    UUID id PK
+    TEXT work_order_code UK
+    TEXT title
+    UUID client_id FK
+    UUID team_id FK
+    UUID category_id FK
+    TEXT status
+    TEXT location_address
+    NUMERIC location_lat
+    NUMERIC location_lng
+    TEXT description
+    TEXT urgency
+    TEXT preferred_time
+    TEXT before_image_url
+    TEXT after_image_url
+    TEXT_arr before_images
+    TEXT_arr after_images
+    JSONB client_feedback
+    JSONB admin_inspection
+    INTEGER progress_percentage
+    TEXT progress_stage
+    NUMERIC budget
+    TEXT marketplace_status
+    TEXT tracking_stage
+    UUID selected_offer_id
+    INTEGER offers_count
+    JSONB settlement_details
+    TEXT cancellation_reason
+    BOOLEAN is_waste_category
+    TEXT waste_type
+    NUMERIC waste_quantity_kg
+    BOOLEAN is_accepted
+    TIMESTAMPTZ accepted_at
+    TEXT accepted_by
+    TEXT rejection_reason
+    NUMERIC ai_confidence_score
+    TEXT ai_result
+    JSONB ai_verification_details
+    TEXT pdf_report_url
+    TIMESTAMPTZ assigned_at
+    TIMESTAMPTZ started_at
+    TIMESTAMPTZ closed_at
+    TIMESTAMPTZ created_at
+    TIMESTAMPTZ updated_at
+  }
+  assignments {
+    UUID id PK
+    UUID work_order_id FK
+    UUID team_id FK
+    TEXT method
+    NUMERIC proximity_score
+    NUMERIC workload_score
+    NUMERIC rating_score
+    NUMERIC composite_score
+    UUID overridden_by FK
+    TEXT override_reason
+    TIMESTAMPTZ assigned_at
+  }
+  invoices {
+    UUID id PK
+    UUID work_order_id FK
+    UUID client_id FK
+    TEXT invoice_code UK
+    NUMERIC amount
+    NUMERIC subtotal
+    NUMERIC tax
+    TEXT currency
+    TEXT status
+    JSONB items
+    TEXT pdf_url
+    TIMESTAMPTZ issued_at
+    TIMESTAMPTZ paid_at
+    TIMESTAMPTZ created_at
+    TIMESTAMPTZ updated_at
+  }
+  notifications {
+    UUID id PK
+    UUID user_id FK
+    UUID work_order_id FK
+    TEXT type
+    TEXT title
+    TEXT message
+    BOOLEAN is_read
+    TEXT channel
+    TEXT delivery_status
+    INTEGER retry_count
+    JSONB metadata
+    TIMESTAMPTZ sent_at
+  }
+  chat_messages {
+    UUID id PK
+    UUID work_order_id FK
+    UUID sender_id FK
+    TEXT sender_role
+    TEXT message
+    BOOLEAN is_read
+    TIMESTAMPTZ sent_at
+  }
+  gps_logs {
+    UUID id PK
+    UUID team_id FK
+    UUID work_order_id FK
+    NUMERIC lat
+    NUMERIC lng
+    NUMERIC accuracy_meters
+    TIMESTAMPTZ recorded_at
+  }
+  marketplace_offers {
+    UUID id PK
+    UUID work_order_id FK
+    UUID technician_id FK
+    UUID team_id FK
+    TEXT technician_name
+    TEXT technician_phone
+    NUMERIC technician_rating
+    INTEGER technician_jobs_completed
+    NUMERIC offer_price
+    INTEGER proposed_eta_minutes
+    NUMERIC distance_km
+    TEXT message
+    NUMERIC counter_price
+    TEXT counter_message
+    TEXT status
+    INTEGER points_committed
+    TIMESTAMPTZ accepted_at
+    TIMESTAMPTZ rejected_at
+    TIMESTAMPTZ created_at
+    TIMESTAMPTZ updated_at
+  }
+  field_member_wallets {
+    UUID id PK
+    UUID user_id FK
+    NUMERIC points_balance
+    BOOLEAN is_available_online
+    NUMERIC wallet_balance
+    NUMERIC pending_balance
+    NUMERIC withdrawable_balance
+    NUMERIC total_earnings
+    NUMERIC total_commission_paid
+    NUMERIC search_radius_km
+    NUMERIC current_lat
+    NUMERIC current_lng
+    TIMESTAMPTZ created_at
+    TIMESTAMPTZ updated_at
+  }
+  wallet_transactions {
+    UUID id PK
+    UUID user_id FK
+    UUID work_order_id FK
+    TEXT type
+    NUMERIC amount
+    NUMERIC balance_after
+    TEXT status
+    JSONB withdrawal_details
+    TEXT description
+    JSONB metadata
+    TIMESTAMPTZ created_at
+  }
+  points_transactions {
+    UUID id PK
+    UUID user_id FK
+    UUID work_order_id FK
+    TEXT type
+    INTEGER points_change
+    INTEGER balance_after
+    TEXT reason
+    JSONB metadata
+    TIMESTAMPTZ created_at
+  }
+  bonus_rewards {
+    UUID id PK
+    UUID user_id FK
+    UUID work_order_id FK
+    TEXT bonus_type
+    NUMERIC amount_cash
+    INTEGER points_awarded
+    TEXT idempotency_key UK
+    TEXT reason
+    TIMESTAMPTZ created_at
+  }
+  ratings {
+    UUID id PK
+    UUID work_order_id FK
+    UUID client_id FK
+    UUID team_id FK
+    INTEGER stars
+    TEXT comment
+    TIMESTAMPTZ rated_at
+  }
+  settings {
+    UUID id PK
+    NUMERIC ai_confidence_threshold
+    INTEGER gps_interval_seconds
+    INTEGER max_active_orders_per_team
+    INTEGER max_failed_login_attempts
+    TEXT default_currency
+    INTEGER sla_target_hours
+    BOOLEAN auto_dispatch_enabled
+    TEXT smtp_host
+    TEXT smtp_user
+    INTEGER smtp_port
+    TIMESTAMPTZ created_at
+    TIMESTAMPTZ updated_at
+  }
+  ai_verification_logs {
+    UUID id PK
+    UUID work_order_id FK
+    TEXT before_image_url
+    TEXT after_image_url
+    NUMERIC confidence_score
+    TEXT result
+    TEXT model_version
+    INTEGER processing_time_ms
+    TIMESTAMPTZ verified_at
+    JSONB metrics
+    JSONB fraud_analysis
+    JSONB quality_assessment
+    TEXT_arr findings
+    TEXT service_recommendation
+  }
+
+  users }o--|| users : "reviewed_by"
+  service_categories }o--|| field_teams : "category_id"
+  field_teams }o--|| field_team_members : "team_id"
+  users }o--|| field_team_members : "user_id"
+  users }o--|| work_orders : "client_id"
+  field_teams }o--|| work_orders : "team_id"
+  service_categories }o--|| work_orders : "category_id"
+  work_orders ||--o| assignments : "work_order_id"
+  field_teams }o--|| assignments : "team_id"
+  users }o--|| assignments : "overridden_by"
+  work_orders ||--o| invoices : "work_order_id"
+  users }o--|| invoices : "client_id"
+  users }o--|| notifications : "user_id"
+  work_orders }o--|| notifications : "work_order_id"
+  work_orders }o--|| chat_messages : "work_order_id"
+  users }o--|| chat_messages : "sender_id"
+  field_teams }o--|| gps_logs : "team_id"
+  work_orders }o--|| gps_logs : "work_order_id"
+  work_orders }o--|| marketplace_offers : "work_order_id"
+  users }o--|| marketplace_offers : "technician_id"
+  field_teams }o--|| marketplace_offers : "team_id"
+  users ||--o| field_member_wallets : "user_id"
+  users }o--|| wallet_transactions : "user_id"
+  work_orders }o--|| wallet_transactions : "work_order_id"
+  users }o--|| points_transactions : "user_id"
+  work_orders }o--|| points_transactions : "work_order_id"
+  users }o--|| bonus_rewards : "user_id"
+  work_orders }o--|| bonus_rewards : "work_order_id"
+  work_orders ||--o| ratings : "work_order_id"
+  users }o--|| ratings : "client_id"
+  field_teams }o--|| ratings : "team_id"
+  work_orders ||--o| ai_verification_logs : "work_order_id"
