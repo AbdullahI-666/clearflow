@@ -1,4 +1,4 @@
-import { dbQuery } from '../config/db.js';
+import { dbQuery } from '../config/db.js'; import { env } from '../config/env.js';
 import { haversineDistance } from '../utils/haversine.js';
 import { DEFAULT_TEAMS_DATA } from '../controllers/team.controller.js';
 import { MOCK_WORK_ORDERS } from './workOrder.service.js';
@@ -115,7 +115,7 @@ export const verifyServiceQuality = async (
   }
 
   // Execute real libvips vision pipeline
-  const visionResult = await performAiQualityVerification(beforeUrl, afterUrl, threshold);
+  let visionResult: any = null; if (beforeUrl && afterUrl) { try { const flaskRes = await fetch(`${env.AI_SERVICE_URL}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ before_url: beforeUrl, after_url: afterUrl }), signal: AbortSignal.timeout(5000) }); if (flaskRes.ok) { const fd: any = await flaskRes.json(); if (fd && typeof fd.result === 'string' && typeof fd.confidenceScore === 'number') { console.log(`[AI Verify] Flask ai-service (${env.AI_SERVICE_URL}/verify) -> ${fd.result} (confidence=${fd.confidenceScore})`); visionResult = { confidenceScore: fd.confidenceScore, result: fd.result, modelVersion: fd.modelVersion || 'clearflow-cv-v1.0', processingTimeMs: fd.processingTimeMs || 0, verifiedAt: new Date().toISOString(), metrics: fd.details || {}, fraudAnalysis: { duplicate: Boolean(fd.details?.duplicate) }, qualityAssessment: { cleanProbability: fd.cleanProbability ?? fd.confidenceScore }, findings: fd.details?.reason ? [fd.details.reason] : [], serviceRecommendation: fd.details?.reason || '', source: 'flask-ai-service' }; } } } catch (flaskErr: any) { console.warn(`[AI Verify] Flask ai-service unavailable (${flaskErr?.message || 'error'}); falling back to Express libvips`); } } if (!visionResult) { console.log('[AI Verify] Using Express libvips verification path'); visionResult = await performAiQualityVerification(beforeUrl, afterUrl, threshold); }
   const nextStatus = visionResult.result === 'Pass' ? 'PendingReview' : 'Flagged';
 
   // Persist to Supabase PostgreSQL

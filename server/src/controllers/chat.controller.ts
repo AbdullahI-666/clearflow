@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware.js';
 import * as chatService from '../services/chat.service.js';
-import { ApiResponse } from '../utils/ApiResponse.js';
+import { ApiResponse } from '../utils/ApiResponse.js'; import { ApiError } from '../utils/ApiError.js'; import { MOCK_WORK_ORDERS } from '../services/workOrder.service.js';
 import { getIo } from '../socket/index.js';
 import { getRegisteredAdmins } from '../services/admin.service.js';
 import { IN_MEMORY_USERS, DEMO_USERS } from '../services/auth.service.js';
@@ -33,7 +33,7 @@ export const sendMessage = async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId || '';
   const role = (req.user?.role || 'Client') as 'Client' | 'FieldTeam' | 'Admin';
   const workOrderId = req.params.workOrderId as string;
-  const channelId = req.body.channelId || workOrderId;
+  const channelId = req.body.channelId || workOrderId; const cleanLookup = String(workOrderId).replace(/^(?:cli_|wrk_|direct_)/, ''); let woStatus: string | undefined; const mockWo = MOCK_WORK_ORDERS.find((w) => w._id === workOrderId || w._id === cleanLookup || w.workOrderCode === workOrderId || w.workOrderCode === cleanLookup); if (mockWo) { woStatus = mockWo.status; } else { try { const rows = await dbQuery(`SELECT status FROM work_orders WHERE id::text = $1 OR work_order_code = $1 LIMIT 1`, [cleanLookup]); if (rows && rows.length > 0) woStatus = rows[0].status; } catch (_) {} } if (woStatus === 'Closed' || woStatus === 'Cancelled') { throw new ApiError(403, `Chat is read-only because work order ${cleanLookup} is ${woStatus}.`); }
   const msg = await chatService.sendMessage(channelId, userId, role, req.body.message);
   
   // Real-time broadcast to room via socket (strictly scoped to channel)

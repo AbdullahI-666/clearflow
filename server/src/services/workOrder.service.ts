@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { ApiError } from '../utils/ApiError.js';
-import { generateWorkOrderCode } from '../utils/generateCode.js';
+import { generateWorkOrderCode, generateInvoiceCode } from '../utils/generateCode.js'; import { isValidStatusTransition } from '../constants/workOrderStatus.js'; import { inMemoryInvoices } from '../controllers/invoice.controller.js';
 import { autoAssign } from './assignment.service.js';
 import { generateReport } from './pdf.service.js';
 import { verifyServiceQuality } from './ai.service.js';
@@ -512,9 +512,23 @@ export const getById = async (id: string) => {
 
 export const updateStatus = async (
   id: string,
-  status: 'Open' | 'Assigned' | 'InProgress' | 'PendingReview' | 'Closed' | 'Flagged' | 'Cancelled' | 'PendingClientConfirmation' | 'RevisionRequired' | 'Completed' | 'Disputed' | string,
+  status: 'Open' | 'Assigned' | 'InProgress' | 'PendingReview' | 'Closed' | 'Flagged' | 'Cancelled' | string,
   userId?: string
 ) => {
+  const existingMock = MOCK_WORK_ORDERS.find(w => w._id === id || w.workOrderCode === id);
+  let currentStatus = existingMock?.status;
+  if (!currentStatus) {
+    try {
+      const stRows = await dbQuery(`SELECT status FROM work_orders WHERE id::text = $1 OR work_order_code = $1 LIMIT 1`, [id]);
+      if (stRows && stRows.length > 0) currentStatus = stRows[0].status;
+    } catch (_) {}
+  }
+  if (!currentStatus) {
+    throw new ApiError(404, 'Work order not found');
+  }
+  if (!isValidStatusTransition(currentStatus, status)) {
+    throw new ApiError(409, `Invalid work order status transition from '${currentStatus}' to '${status}'.`);
+  }
   let targetWo: any = null;
 
   try {
@@ -595,6 +609,31 @@ export const updateStatus = async (
         metadata: { workOrderId: targetWo._id.toString(), workOrderCode: woCode, status: 'InProgress' },
       });
     } else if (status === 'Closed' || status === 'Completed') {
+      const alreadyHasInv = inMemoryInvoices.some((inv) => inv.workOrderId?._id === targetWo._id || inv.workOrderId?.workOrderCode === woCode || inv.workOrderId === targetWo._id);
+      if (!alreadyHasInv) {
+        const subtotal = Number((targetWo as any).estimatedCost || 1500);
+        const invCode = generateInvoiceCode();
+        const newInv = {
+          _id: `inv_${Date.now()}`,
+          invoiceCode: invCode,
+          workOrderId: { _id: targetWo._id, workOrderCode: woCode, locationAddress: targetWo.locationAddress },
+          clientId: targetWo.clientId,
+          amount: subtotal,
+          subtotal,
+          tax: 0,
+          currency: 'PKR',
+          status: 'Issued',
+          items: [{ description: targetWo.description || `Facility Service (${woCode})`, quantity: 1, unitPrice: subtotal, total: subtotal }],
+          issuedAt: new Date().toISOString(),
+        };
+        inMemoryInvoices.push(newInv);
+        try {
+          await dbQuery(
+            `INSERT INTO invoices (invoice_code, work_order_id, client_id, amount, subtotal, tax, currency, status, items) VALUES ($1, $2, $3, $4, $5, $6, 'PKR', 'Issued', $7) ON CONFLICT DO NOTHING`,
+            [invCode, targetWo._id, clientId, subtotal, subtotal, 0, JSON.stringify(newInv.items)]
+          );
+        } catch (_) {}
+      }
       await notifService.create({
         userId: clientId,
         workOrderId: targetWo._id.toString(),

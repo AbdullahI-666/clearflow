@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS work_orders (
   client_id               UUID        NOT NULL REFERENCES users(id),
   team_id                 UUID        REFERENCES field_teams(id),
   category_id             UUID        NOT NULL REFERENCES service_categories(id),
-  status                  TEXT        DEFAULT 'Open' CHECK (status IN ('Open','Assigned','InProgress','PendingReview','Closed','Flagged')),
+  status                  TEXT        DEFAULT 'Open' CHECK (status IN ('Open','Assigned','InProgress','PendingReview','Closed','Flagged','Cancelled')),
   location_address        TEXT        NOT NULL,
   location_lat            NUMERIC     NOT NULL,
   location_lng            NUMERIC     NOT NULL,

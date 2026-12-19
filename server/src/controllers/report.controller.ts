@@ -96,7 +96,7 @@ export const getInvoice = async (req: AuthRequest, res: Response) => {
      FROM invoices i
      LEFT JOIN users u ON u.id = i.client_id
      LEFT JOIN work_orders wo ON wo.id = i.work_order_id
-     WHERE i.id::text = $1 OR i.invoice_code = $1 OR i.work_order_id::text = $1 LIMIT 1`,
+     WHERE i.id::text = $1 OR i.invoice_code = $1 OR i.work_order_id::text = $1 OR wo.work_order_code = $1 LIMIT 1`,
     [id]
   );
 
@@ -122,7 +122,7 @@ export const getInvoice = async (req: AuthRequest, res: Response) => {
       (inv) =>
         inv._id === id ||
         inv.invoiceCode === id ||
-        inv.workOrderId?._id === id ||
+        inv.workOrderId?._id === id || inv.workOrderId?.workOrderCode === id ||
         inv.workOrderId === id
     );
   }

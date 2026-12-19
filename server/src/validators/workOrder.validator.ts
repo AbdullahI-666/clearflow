@@ -1,4 +1,5 @@
 import { body } from 'express-validator';
+import { WORK_ORDER_STATUSES } from '../constants/workOrderStatus.js';
 
 export function validateServiceDescription(desc: string): { isValid: boolean; message?: string } {
   const trimmed = (desc || '').trim();
@@ -58,23 +59,9 @@ export const createWorkOrderValidator = [
 ];
 
 export const updateStatusValidator = [
-  body('status').isIn([
-    'Open',
-    'Assigned',
-    'InProgress',
-    'PendingReview',
-    'PendingClientConfirmation',
-    'RevisionRequired',
-    'Completed',
-    'Closed',
-    'Flagged',
-    'Cancelled',
-    'Declined',
-    'Disputed'
-  ])
+  body('status').isIn([...WORK_ORDER_STATUSES])
 ];
 
 export const ratingValidator = [
   body('stars').isInt({ min: 1, max: 5 })
 ];
-
