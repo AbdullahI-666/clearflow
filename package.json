@@ -13,7 +13,7 @@
     "build:server": "npm --prefix server run build",
     "dev:client": "npm --prefix client run dev",
     "dev:server": "npm --prefix server run dev",
-    "test": "npm --prefix server run test && python -m pytest ai-service/tests"
+    "test": "node scripts/run_tests.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

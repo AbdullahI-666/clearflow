@@ -92,6 +92,7 @@ describe('PB-40 Notifications System', () => {
     const wo = woService.MOCK_WORK_ORDERS[0];
     const targetClientId = String(wo.clientId?._id || wo.clientId);
 
+    await woService.updateStatus(wo._id, 'InProgress', ADMIN_ID);
     await woService.updateStatus(wo._id, 'PendingReview', ADMIN_ID);
     const clientNotifs = await notifService.getByUser(targetClientId);
 
