@@ -219,7 +219,7 @@ async function run() {
     const ana = await api('/analytics', { headers: { Authorization: `Bearer ${adminToken}` } });
     const pred = await api('/analytics/predict', { headers: { Authorization: `Bearer ${adminToken}` } });
     record('TC-15', 'Admin analytics dashboard API', ana.status === 200 ? 'Pass' : 'Fail', `status=${ana.status}`, ana.ms);
-    record('TC-16', '7-day forecast via Express -> Flask /predict', (pred.status === 200 && pred.json?.data?.forecast?.length === 7) ? 'Pass' : 'Fail', `status=${pred.status} source=${pred.json?.data?.source} days=${pred.json?.data?.forecast?.length}`, pred.ms);
+    record('TC-16', '7-day forecast via Express -> Flask /predict', (pred.status === 200 && pred.json?.data?.forecast?.length === 7) ? 'Pass' : 'Fail', `status=${pred.status} source=${pred.json?.data?.source} method=${pred.json?.data?.method || 'n/a'} days=${pred.json?.data?.forecast?.length}`, pred.ms);
   } else {
     record('TC-15', 'Admin analytics dashboard API', 'Not verified', 'Set DEMO_ADMIN_TOKEN or DEMO_ADMIN_EMAIL/PASSWORD');
     record('TC-16', '7-day forecast via Express -> Flask /predict', 'Not verified', 'Set DEMO_ADMIN_TOKEN or DEMO_ADMIN_EMAIL/PASSWORD');

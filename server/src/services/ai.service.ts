@@ -226,6 +226,24 @@ export const generateWorkloadForecast = async () => {
     }
   } catch (err) {}
 
+  // In-memory aggregation when DB has no rows (enables seeded >=14-day history -> forecaster_v1)
+  if (dailyHistory.length < 14 && Array.isArray(MOCK_WORK_ORDERS) && MOCK_WORK_ORDERS.length > 0) {
+    const cutoff = Date.now() - 45 * 86400000;
+    const byDay = new Map<string, number>();
+    for (const wo of MOCK_WORK_ORDERS) {
+      const ts = new Date((wo as any).createdAt || Date.now()).getTime();
+      if (!Number.isFinite(ts) || ts < cutoff) continue;
+      const dayKey = new Date(ts).toISOString().slice(0, 10);
+      byDay.set(dayKey, (byDay.get(dayKey) || 0) + 1);
+    }
+    const aggregated = [...byDay.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, count]) => ({ date, count }));
+    if (aggregated.length > dailyHistory.length) {
+      dailyHistory = aggregated;
+    }
+  }
+
   if (dailyHistory.length < 5) {
     // Realistic fallback baseline
     dailyHistory = [

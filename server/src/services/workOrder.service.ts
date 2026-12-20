@@ -1763,7 +1763,7 @@ export const runAdminInspection = async (
       `UPDATE work_orders SET admin_inspection = $1, status = $2, progress_stage = $3, updated_at = NOW() WHERE id::text = $4 OR work_order_code = $4`,
       [
         JSON.stringify({ inspectedAt: new Date(), inspectedBy: adminId, status: decision, notes: notes || 'Admin supervisor inspection logged', aiConfidenceScore: 0.95 }),
-        decision === 'Passed' ? 'Completed' : decision === 'Flagged' ? 'Flagged' : 'InProgress',
+        decision === 'Passed' ? 'Closed' : decision === 'Flagged' ? 'Flagged' : 'InProgress',
         decision === 'Passed' ? 'Inspection Passed & Certified' : 'Flagged for Rework',
         id
       ]
@@ -1821,7 +1821,12 @@ export const adminUpdate = async (id: string, updateData: any) => {
 
   const mockWo = MOCK_WORK_ORDERS.find(w => w._id === id || w.workOrderCode === id);
   if (mockWo) {
-    Object.assign(mockWo, updateData);
+    const sanitizedUpdate = { ...updateData };
+    if (sanitizedUpdate.createdAt) {
+      const parsed = new Date(sanitizedUpdate.createdAt);
+      if (!Number.isNaN(parsed.getTime())) sanitizedUpdate.createdAt = parsed;
+    }
+    Object.assign(mockWo, sanitizedUpdate);
     if (!targetWo) targetWo = mockWo;
     persistWorkOrders();
   }

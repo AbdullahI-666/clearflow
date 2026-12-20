@@ -148,12 +148,28 @@ async function main() {
     }
   }
 
+  // 5. Seed 16 days of historical work-order entries so Flask /predict activates forecaster_v1
+  const historicalCodes = [];
+  for (let d = 1; d <= 16; d++) {
+    const dayDate = new Date(Date.now() - d * 86400000).toISOString();
+    const hWo = await makeWo(d % 2 === 0 ? 'Cleaning' : 'Plumbing', `Historical seeded facility order day -${d} for workload forecast model`);
+    if (hWo?._id) {
+      await api(`/work-orders/${hWo._id}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${admTok}` },
+        body: JSON.stringify({ createdAt: dayDate, status: 'Closed' }),
+      });
+      historicalCodes.push(hWo.workOrderCode);
+    }
+  }
+
   // Write non-secret summary only (no passwords/tokens!)
   console.log(JSON.stringify({
     seeded: true,
     clientEmail,
     fieldEmail,
     pendingFieldEmail: pendEmail,
+    historicalDaysSeeded: historicalCodes.length,
     orders: {
       open: woOpen?.workOrderCode,
       assigned: woAssigned?.workOrderCode,

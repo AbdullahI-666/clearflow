@@ -213,6 +213,62 @@ describe('Workflow Integrity (A2)', () => {
     if (idxB !== -1) DEFAULT_TEAMS_DATA.splice(idxB, 1);
   });
 
+  it('G3: generateWorkloadForecast aggregates >=14 daily history points from MOCK_WORK_ORDERS for Flask forecaster_v1', async () => {
+    const { generateWorkloadForecast } = await import('../../src/services/ai.service.js');
+    const addedIds: string[] = [];
+    for (let d = 1; d <= 16; d++) {
+      const id = `g3_hist_${Date.now()}_${d}`;
+      addedIds.push(id);
+      const dt = new Date(Date.now() - d * 86400000);
+      MOCK_WORK_ORDERS.push({
+        _id: id,
+        workOrderCode: `WO-G3-${d}`,
+        clientId: { _id: '65f000000000000000000002', name: 'Demo Client', email: 'c@example.test' },
+        categoryId: { _id: 'cat_1', name: 'Cleaning' },
+        status: 'Closed',
+        locationAddress: 'Lahore Campus',
+        description: `G3 historical order day ${d}`,
+        urgency: 'Medium',
+        createdAt: dt,
+      } as any);
+    }
+
+    let postedHistoryLen = 0;
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async (_url, init) => {
+      const body = JSON.parse(String(init?.body || '{}'));
+      postedHistoryLen = Array.isArray(body.history) ? body.history.length : 0;
+      return new Response(
+        JSON.stringify({
+          modelVersion: 'clearflow-forecaster-v1.0',
+          method: postedHistoryLen >= 14 ? 'forecaster_v1' : 'moving_average',
+          overallConfidence: 0.85,
+          dataPointsUsed: postedHistoryLen,
+          forecast: Array.from({ length: 7 }, (_, i) => ({
+            date: `2026-12-${String(21 + i).padStart(2, '0')}`,
+            dayOfWeek: 'Monday',
+            predictedRequests: 12,
+            recommendedStaff: 3,
+            confidence: 0.85,
+          })),
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    try {
+      const fc: any = await generateWorkloadForecast();
+      expect(postedHistoryLen).toBeGreaterThanOrEqual(14);
+      expect(fc.source).toBe('flask');
+      expect(fc.method).toBe('forecaster_v1');
+    } finally {
+      spy.mockRestore();
+      for (const id of addedIds) {
+        const idx = MOCK_WORK_ORDERS.findIndex((w) => w._id === id);
+        if (idx !== -1) MOCK_WORK_ORDERS.splice(idx, 1);
+      }
+    }
+  });
+
   it('DEF-06: verifyServiceQuality falls back safely to Express libvips when Flask AI service is unavailable', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('flask_down'));
     try {

@@ -5,29 +5,31 @@
 
 ## 1. Flask Running (`http://localhost:5001` healthy)
 
-### `GET /api/analytics/predict`
+### `GET /api/analytics/predict` (after `seed_demo.mjs` seeded 16 historical days → 17 daily points)
 ```json
 {
   "source": "flask",
-  "model": "clearflow-forecaster-v1.0 (moving_average)",
-  "method": "moving_average",
+  "method": "forecaster_v1",
+  "model": "clearflow-forecaster-v1.0 (forecaster_v1)",
+  "historicalDataPoints": 17,
+  "overallConfidence": 0.85,
   "days": 7,
   "firstDay": {
-    "date": "2026-12-20",
-    "dayOfWeek": "Sunday",
-    "predictedRequests": 26,
-    "recommendedStaff": 6,
-    "confidence": 0.7,
+    "date": "2026-12-21",
+    "dayOfWeek": "Monday",
+    "predictedRequests": 6,
+    "recommendedStaff": 1,
+    "confidence": 0.85,
     "categoryDemand": {
-      "Cleaning": 10,
-      "Electrical Repair": 7,
-      "Plumbing": 5,
-      "Waste & Recycling": 4
+      "Cleaning": 2,
+      "Electrical Repair": 2,
+      "Plumbing": 1,
+      "Waste & Recycling": 1
     }
   }
 }
 ```
-Server log emitted: `[AI Predict] source=flask (http://localhost:5001/predict) method=moving_average days=7`
+Server log emitted: `[AI Predict] source=flask (http://localhost:5001/predict) method=forecaster_v1 days=7`
 
 ### `POST /api/ai/verify` (unreachable test URLs)
 ```json
@@ -40,7 +42,7 @@ Server log emitted: `[AI Predict] source=flask (http://localhost:5001/predict) m
 ```
 Server log emitted: `[AI Verify] source=flask (http://localhost:5001/verify) -> Flagged (confidence=0)`
 
-*(Note: when fewer than 14 historical days exist in the DB fallback series, Flask `/predict` correctly chooses its `moving_average` path; with >=14 daily rows it selects `forecaster_v1`, verified in `TC-16`.)*
+*(Note: with `<14` daily records Flask selects `moving_average`; once `seed_demo.mjs` seeds 16 historical days (`17` total daily buckets), Express aggregates them and Flask runs the trained `forecaster_v1` model.)*
 
 ---
 
