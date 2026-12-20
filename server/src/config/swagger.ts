@@ -1,5 +1,6 @@
 import swaggerJsdoc from 'swagger-jsdoc';
 import { env } from './env.js';
+import { openApiPaths } from './openapi.js';
 
 const options: swaggerJsdoc.Options = {
   definition: {
@@ -7,7 +8,7 @@ const options: swaggerJsdoc.Options = {
     info: {
       title: 'ClearFlow API',
       version: '1.0.0',
-      description: 'API documentation for ClearFlow Modern Facility Management System',
+      description: 'API documentation for ClearFlow Facility Management System (core operational routes documented statically; see server/src/routes for all 145 handlers).',
     },
     servers: [
       {
@@ -28,8 +29,9 @@ const options: swaggerJsdoc.Options = {
         bearerAuth: [],
       },
     ],
+    paths: openApiPaths,
   },
-  apis: ['./src/routes/*.js'],
+  apis: ['./src/routes/*.ts', './src/routes/*.js'],
 };
 
 export const swaggerSpec = swaggerJsdoc(options);

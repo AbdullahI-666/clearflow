@@ -305,6 +305,24 @@ describe('Workflow Integrity (A2)', () => {
     }
   });
 
+  it('G6: Swagger OpenAPI spec defines operations for auth, work orders, field-team registrations, notifications, reports, invoices, analytics, and AI', async () => {
+    const { swaggerSpec } = await import('../../src/config/swagger.js');
+    const paths = (swaggerSpec as any)?.paths || {};
+    const pathKeys = Object.keys(paths);
+    let opCount = 0;
+    for (const k of pathKeys) {
+      opCount += Object.keys(paths[k] || {}).filter((m) => ['get', 'post', 'put', 'patch', 'delete'].includes(m)).length;
+    }
+    expect(opCount).toBeGreaterThanOrEqual(50);
+    expect(paths['/api/auth/login']).toBeDefined();
+    expect(paths['/api/work-orders']).toBeDefined();
+    expect(paths['/api/admin/field-team-registrations']).toBeDefined();
+    expect(paths['/api/notifications']).toBeDefined();
+    expect(paths['/api/reports/{id}/invoice']).toBeDefined();
+    expect(paths['/api/analytics/predict']).toBeDefined();
+    expect(paths['/api/ai/verify']).toBeDefined();
+  });
+
   it('DEF-06: verifyServiceQuality falls back safely to Express libvips when Flask AI service is unavailable', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('flask_down'));
     try {
