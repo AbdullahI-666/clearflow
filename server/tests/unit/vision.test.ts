@@ -137,14 +137,28 @@ describe('AI Vision Engine (libvips)', () => {
     expect(res.result).toBe('Fail');
   });
 
-  it('should handle analytical fallback for sample URLs gracefully', async () => {
+  it('G2: should return Flagged (never Pass) when images cannot be fetched or decoded', async () => {
     const result = await performAiQualityVerification(
       'https://images.unsplash.com/sample_before.jpg',
       'https://images.unsplash.com/sample_after.jpg'
     );
 
-    expect(result.confidenceScore).toBeGreaterThan(0.75);
-    expect(result.result).toBe('Pass');
-    expect(result.metrics.cleanlinessImprovement).toBeGreaterThan(50);
+    expect(result.confidenceScore).toBe(0);
+    expect(result.result).toBe('Flagged');
+    expect(result.fraudAnalysis.isDuplicate).toBe(false);
+    expect(result.findings.some((f) => /manual|could not be fetched|unreadable/i.test(f))).toBe(true);
+  }, 15000);
+
+  it('G2: should return Flagged when URLs are empty or point to unreachable local port', async () => {
+    const emptyRes = await performAiQualityVerification('', '');
+    expect(emptyRes.result).toBe('Flagged');
+    expect(emptyRes.confidenceScore).toBe(0);
+
+    const unreachableRes = await performAiQualityVerification(
+      'http://127.0.0.1:59999/before.jpg',
+      'http://127.0.0.1:59999/after.jpg'
+    );
+    expect(unreachableRes.result).toBe('Flagged');
+    expect(unreachableRes.confidenceScore).toBe(0);
   }, 15000);
 });

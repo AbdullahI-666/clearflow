@@ -269,9 +269,10 @@ export async function computeStructuralMatrix(bufA: Buffer, bufB: Buffer) {
 /**
  * Fallback analytical hash when buffers cannot be directly loaded (e.g. mock test URLs)
  */
-function createAnalyticalFallback(beforeStr: string, afterStr: string, threshold: number): AiVisionAnalysisResult {
-  const isDuplicate = beforeStr.trim().toLowerCase() === afterStr.trim().toLowerCase() ||
-    (beforeStr.includes('sample') && afterStr.includes('sample') && beforeStr === afterStr);
+function createAnalyticalFallback(beforeStr: string, afterStr: string, _threshold: number): AiVisionAnalysisResult {
+  const bTrim = (beforeStr || '').trim().toLowerCase();
+  const aTrim = (afterStr || '').trim().toLowerCase();
+  const isDuplicate = Boolean(bTrim && aTrim && bTrim === aTrim);
 
   if (isDuplicate) {
     return {
@@ -311,56 +312,40 @@ function createAnalyticalFallback(beforeStr: string, afterStr: string, threshold
     };
   }
 
-  // Realistic deterministic variance based on image string characteristics
-  const seed = (beforeStr + afterStr).split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  const variance = (seed % 13) / 100; // 0.00 to 0.12
-  const confidenceScore = Math.min(0.96, Math.max(0.78, Math.round((0.85 + variance) * 1000) / 1000));
-  const ssim = Math.round((0.42 + (seed % 9) / 40) * 1000) / 1000;
-  const structuralDifference = Math.round((1 - ssim) * 1000) / 1000;
-  const cleanlinessImprovement = Math.round((78 + (seed % 18)) * 10) / 10;
-  const clarity = Math.round(82 + (seed % 14));
-
-  const result: 'Pass' | 'Fail' | 'Flagged' =
-    confidenceScore >= threshold ? 'Pass' : confidenceScore >= threshold * 0.8 ? 'Flagged' : 'Fail';
-
+  // Images could not be fetched or decoded: never fabricate a Pass score — flag for manual review
   return {
-    confidenceScore,
-    result,
+    confidenceScore: 0.0,
+    result: 'Flagged',
     modelVersion: 'ClearFlow-VisionEngine-v2.4',
-    processingTimeMs: 148 + (seed % 65),
+    processingTimeMs: 0,
     verifiedAt: new Date(),
     metrics: {
-      structuralDifference,
-      cleanlinessImprovement,
-      ssim,
-      clarityScore: clarity,
-      fraudRiskScore: 4,
-      colorShift: Math.round((0.28 + (seed % 7) / 30) * 1000) / 1000,
+      structuralDifference: 0.0,
+      cleanlinessImprovement: 0.0,
+      ssim: 0.0,
+      clarityScore: 0,
+      fraudRiskScore: 50,
+      colorShift: 0.0,
     },
     fraudAnalysis: {
       isDuplicate: false,
       identicalImage: false,
-      hashDifference: 24 + (seed % 15),
+      hashDifference: 0,
       fraudAlert: false,
-      status: 'Passed',
+      status: 'Manual Review Required',
     },
     qualityAssessment: {
-      beforeClarity: clarity - 4,
-      afterClarity: clarity,
+      beforeClarity: 0,
+      afterClarity: 0,
       blurDetected: false,
-      adequateLighting: true,
-      qualityRating: 'High',
+      adequateLighting: false,
+      qualityRating: 'Unverified',
     },
     findings: [
-      `Structural delta confirmed: ${(structuralDifference * 100).toFixed(1)}% transformation across work perimeter.`,
-      `Surface cleanliness index increased to ${cleanlinessImprovement}%.`,
-      'Perceptual difference hash passed: distinct photographic evidence verified.',
-      `Confidence index of ${(confidenceScore * 100).toFixed(1)}% satisfies operational threshold (${Math.round(threshold * 100)}%).`,
+      'Images could not be fetched or decoded for automated verification.',
+      'Flagged for manual supervisor review (automated fallback never auto-passes unreadable photos).',
     ],
-    serviceRecommendation:
-      result === 'Pass'
-        ? 'Service quality verified compliant with facility SLA standards. Ready for client sign-off.'
-        : 'Marginal quality divergence detected. Secondary supervisor approval recommended.',
+    serviceRecommendation: 'Manual inspection required. Re-upload valid, accessible before and after photographs.',
   };
 }
 
