@@ -31,16 +31,13 @@
 ```
 Server log emitted: `[AI Predict] source=flask (http://localhost:5001/predict) method=forecaster_v1 days=7`
 
-### `POST /api/ai/verify` (unreachable test URLs)
-```json
-{
-  "source": "flask",
-  "result": "Flagged",
-  "modelVersion": "clearflow-cv-v1.0",
-  "processingTimeMs": 2069
-}
-```
-Server log emitted: `[AI Verify] source=flask (http://localhost:5001/verify) -> Flagged (confidence=0)`
+### `POST /api/ai/verify` — G5 synthetic fixtures (`ai-service/tests/fixtures/`)
+| Case | Result | Confidence | Duplicate | `source` | Processing (ms) | Roundtrip (ms) |
+|---|---|---:|---|---|---:|---:|
+| (a) Distinct (`before_dirty.png` -> `after_clean.png`) | **Pass** | `0.9748` | `false` | `flask` | `141` | `323` |
+| (b) Identical (`after_clean.png` -> `after_clean.png`) | **Fail** | `0.9748` | `true` | `flask` | `24` | `38` |
+| (c) Unreachable URL | **Flagged** | `0` | `false` | `flask` | `2055` | `2066` |
+Server log emitted: `[AI Verify] source=flask (http://localhost:5001/verify) -> ...`
 
 *(Note: with `<14` daily records Flask selects `moving_average`; once `seed_demo.mjs` seeds 16 historical days (`17` total daily buckets), Express aggregates them and Flask runs the trained `forecaster_v1` model.)*
 
@@ -86,4 +83,4 @@ Server logs emitted:
 - `[AI Verify] source=fallback reason=fetch failed`
 - `[AI Verify] source=fallback (Express libvips)`
 
-*(Transparent quality note: when given unreachable image URLs, Flask accurately returned `Flagged`, whereas the legacy Express `vision.service.ts` fallback returned `Pass`.)*
+*(Updated in G2, commit `0ce2ae0`: Express fallback no longer returns `Pass` on unreadable/unfetchable photos — it now returns `Flagged` with `confidenceScore: 0`, matching Flask. The earlier `Pass` excerpt above was captured before G2.)*

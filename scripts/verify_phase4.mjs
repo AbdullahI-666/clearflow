@@ -181,15 +181,29 @@ async function run() {
   const upBefore = woId ? await api(`/work-orders/${woId}/images/before`, { method: 'POST', headers: { Authorization: `Bearer ${cToken}` }, body: fdBefore }) : { status: 0, ms: 0 };
   record('TC-07', 'Upload before photo', (upBefore.status === 200 || upBefore.status === 201) ? 'Pass' : 'Fail', `beforeUpload=${upBefore.status}`, upBefore.ms);
 
-  // TC-08: AI verification (Express -> Flask /verify + source field)
+  // TC-08: AI verification with real synthetic fixtures (a) distinct Pass, (b) identical Fail/duplicate, (c) unreachable Flagged
   if (adminToken) {
-    const aiRes = await api('/ai/verify', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${adminToken}` },
-      body: JSON.stringify({ beforeUrl: 'http://127.0.0.1:59999/a.jpg', afterUrl: 'http://127.0.0.1:59999/b.jpg' }),
-    });
-    const src = aiRes.json?.data?.source;
-    record('TC-08', 'AI verification (Express -> Flask /verify with source)', aiRes.status === 200 && (src === 'flask' || src === 'fallback') ? 'Pass' : 'Fail', `status=${aiRes.status} source=${src} result=${aiRes.json?.data?.result}`, aiRes.ms);
+    const fixDir = path.resolve(process.cwd(), 'ai-service', 'tests', 'fixtures');
+    const bData = 'data:image/png;base64,' + fs.readFileSync(path.join(fixDir, 'before_dirty.png')).toString('base64');
+    const aData = 'data:image/png;base64,' + fs.readFileSync(path.join(fixDir, 'after_clean.png')).toString('base64');
+    const rA = await api('/ai/verify', { method: 'POST', headers: { Authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ beforeUrl: bData, afterUrl: aData }) });
+    const rB = await api('/ai/verify', { method: 'POST', headers: { Authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ beforeUrl: aData, afterUrl: aData }) });
+    const rC = await api('/ai/verify', { method: 'POST', headers: { Authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ beforeUrl: 'http://127.0.0.1:59999/a.jpg', afterUrl: 'http://127.0.0.1:59999/b.jpg' }) });
+    const resA = rA.json?.data;
+    const resB = rB.json?.data;
+    const resC = rC.json?.data;
+    const isDupB = Boolean(resB?.fraudAnalysis?.duplicate ?? resB?.fraudAnalysis?.isDuplicate);
+    const tc08Pass =
+      rA.status === 200 && resA?.result === 'Pass' &&
+      rB.status === 200 && resB?.result === 'Fail' && isDupB &&
+      rC.status === 200 && resC?.result === 'Flagged';
+    record(
+      'TC-08',
+      'AI verification 3-case fixture suite (distinct/duplicate/unreachable)',
+      tc08Pass ? 'Pass' : 'Fail',
+      `distinct=${resA?.result}(conf=${resA?.confidenceScore},src=${resA?.source},${rA.ms}ms) dup=${resB?.result}(dup=${isDupB},src=${resB?.source},${rB.ms}ms) unreach=${resC?.result}(conf=${resC?.confidenceScore},src=${resC?.source},${rC.ms}ms)`,
+      rA.ms + rB.ms + rC.ms
+    );
   } else {
     try {
       const f0 = Date.now();
