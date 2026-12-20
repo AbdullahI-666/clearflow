@@ -213,6 +213,42 @@ describe('Workflow Integrity (A2)', () => {
     if (idxB !== -1) DEFAULT_TEAMS_DATA.splice(idxB, 1);
   });
 
+  it('G4: workOrder.create auto-assigns matching active field team with distance, workload, and rating breakdown', async () => {
+    const { create: createWo } = await import('../../src/services/workOrder.service.js');
+    const { DEFAULT_TEAMS_DATA } = await import('../../src/controllers/team.controller.js');
+    const teamCloseId = `team_g4_close_${Date.now()}`;
+    const teamFarId = `team_g4_far_${Date.now()}`;
+    DEFAULT_TEAMS_DATA.push(
+      { _id: teamFarId, name: 'G4 Far Cleaning Crew', categoryId: 'Cleaning', categoryName: 'Cleaning', serviceCategories: ['Cleaning'], zoneLat: 31.62, zoneLng: 74.45, isActive: true, activeOrderCount: 3, averageRating: 4.2, members: [] },
+      { _id: teamCloseId, name: 'G4 Close Cleaning Crew', categoryId: 'Cleaning', categoryName: 'Cleaning', serviceCategories: ['Cleaning'], zoneLat: 31.47, zoneLng: 74.273, isActive: true, activeOrderCount: 0, averageRating: 4.9, members: [] },
+    );
+
+    try {
+      const t0 = Date.now();
+      const created: any = await createWo('65f000000000000000000002', {
+        categoryId: 'Cleaning',
+        locationAddress: 'G4 Demo Lab, Lahore',
+        locationLat: 31.4697,
+        locationLng: 74.2728,
+        description: 'G4 auto-assignment scoring verification request',
+        urgency: 'High',
+      });
+      const elapsedMs = Date.now() - t0;
+
+      expect(created.status).toBe('Assigned');
+      expect(created.teamId?.name).toBe('G4 Close Cleaning Crew');
+      expect(created.assignmentDetails?.distanceKm).toBeTypeOf('number');
+      expect(created.assignmentDetails?.activeOrderCount).toBe(0);
+      expect(created.assignmentDetails?.averageRating).toBe(4.9);
+      expect(elapsedMs).toBeLessThanOrEqual(2000);
+    } finally {
+      for (const id of [teamCloseId, teamFarId]) {
+        const idx = DEFAULT_TEAMS_DATA.findIndex((t) => t._id === id);
+        if (idx !== -1) DEFAULT_TEAMS_DATA.splice(idx, 1);
+      }
+    }
+  });
+
   it('G3: generateWorkloadForecast aggregates >=14 daily history points from MOCK_WORK_ORDERS for Flask forecaster_v1', async () => {
     const { generateWorkloadForecast } = await import('../../src/services/ai.service.js');
     const addedIds: string[] = [];

@@ -102,6 +102,22 @@ async function run() {
   const rbacPass = rAdmReg.status === 403 && rAna.status === 403 && rTeam.status === 403;
   record('TC-03', 'RBAC client blocked from admin routes', rbacPass ? 'Pass' : 'Fail', `adminReg=${rAdmReg.status} analytics=${rAna.status} teams=${rTeam.status}`, rAdmReg.ms + rAna.ms + rTeam.ms);
 
+  // G4: Ensure an approved active team matching Cleaning & demo location exists before TC-04/TC-05
+  if (adminToken) {
+    await api('/teams', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        name: 'Verify Cleaning Crew',
+        categoryId: 'Cleaning',
+        zoneLat: 31.4702,
+        zoneLng: 74.2732,
+        zoneRadiusKm: 10,
+        averageRating: 4.9,
+      }),
+    });
+  }
+
   // TC-04 & TC-05: Multi-category request submission + auto-assignment latency
   const woClean = await api('/work-orders', {
     method: 'POST',
@@ -131,8 +147,20 @@ async function run() {
   });
   const woId = woClean.json?.data?._id;
   const woCode = woClean.json?.data?.workOrderCode;
+  const woStatus = woClean.json?.data?.status;
+  const ad = woClean.json?.data?.assignmentDetails;
+  const assignedTeamName = woClean.json?.data?.teamId?.name || ad?.name || 'none';
   record('TC-04', 'Submit Cleaning and E-Waste requests', (woClean.status === 201 && woEwaste.status === 201) ? 'Pass' : 'Fail', `clean=${woClean.status}(${woCode}) ewaste=${woEwaste.status}`, woClean.ms + woEwaste.ms);
-  record('TC-05', 'Auto-assignment execution latency (<=2000ms)', woClean.status === 201 && woClean.ms <= 2000 ? 'Pass' : 'Fail', `status=${woClean.json?.data?.status} latencyMs=${woClean.ms}`, woClean.ms);
+  const tc05Pass = woClean.status === 201 && woStatus === 'Assigned' && woClean.ms <= 2000;
+  record(
+    'TC-05',
+    'Auto-assignment moves request to Assigned (<=2000ms)',
+    tc05Pass ? 'Pass' : 'Fail',
+    tc05Pass
+      ? `status=${woStatus} team=${assignedTeamName} distKm=${ad?.distanceKm} workload=${ad?.activeOrderCount} rating=${ad?.averageRating} score=${ad?.compositeScore} ms=${woClean.ms}`
+      : `status=${woStatus} reason=no matching active team available ms=${woClean.ms}`,
+    woClean.ms
+  );
 
   // TC-06: Admin override assignment
   if (adminToken && woId) {

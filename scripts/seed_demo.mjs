@@ -112,7 +112,19 @@ async function main() {
   fd2.append('cnicFront', new Blob([Buffer.from(TINY_PNG_B64, 'base64')], { type: 'image/png' }), 'cnic_front_p.png');
   await api('/auth/register', { method: 'POST', body: fd2 });
 
-  // 4. Seed work orders in Open, Assigned, InProgress, Closed
+  // 4. Create active teams matching Cleaning & Plumbing categories for auto-assignment (G4)
+  await api('/teams', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${admTok}` },
+    body: JSON.stringify({ name: 'Alpha Cleaning Crew', categoryId: 'Cleaning', zoneLat: 31.4701, zoneLng: 74.2731, zoneRadiusKm: 10, averageRating: 4.9 }),
+  });
+  await api('/teams', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${admTok}` },
+    body: JSON.stringify({ name: 'Beta Plumbing Crew', categoryId: 'Plumbing', zoneLat: 31.4705, zoneLng: 74.2735, zoneRadiusKm: 10, averageRating: 4.8 }),
+  });
+
+  // 5. Seed work orders in Open, Assigned, InProgress, Closed
   const makeWo = async (cat, desc) => {
     const r = await api('/work-orders', {
       method: 'POST',

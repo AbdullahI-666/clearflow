@@ -1,7 +1,7 @@
 import { dbQuery } from '../config/db.js';
 import { haversineDistance } from '../utils/haversine.js';
 import { MOCK_WORK_ORDERS } from './workOrder.service.js';
-import { DEFAULT_TEAMS_DATA } from '../controllers/team.controller.js';
+import { DEFAULT_TEAMS_DATA, inMemoryTeams } from '../controllers/team.controller.js';
 import * as notifService from './notification.service.js';
 import { emitWorkOrderUpdate } from '../socket/index.js';
 
@@ -89,7 +89,8 @@ export const autoAssign = async (workOrderId: string) => {
     const catId = typeof memWo.categoryId === 'object' ? String((memWo.categoryId as any)?._id || '') : String(memWo.categoryId || '');
     const catName = typeof memWo.categoryId === 'object' ? String((memWo.categoryId as any)?.name || '').toLowerCase() : '';
 
-    const eligibleTeams = DEFAULT_TEAMS_DATA.filter((t) => {
+    const allTeams = [...DEFAULT_TEAMS_DATA, ...inMemoryTeams];
+    const eligibleTeams = allTeams.filter((t) => {
       if (!t || t.isActive === false) return false;
       const tid = String(t._id || t.id || '');
       if (excludedSet.has(tid)) return false;
@@ -163,7 +164,8 @@ export const override = async (
   adminId: string,
   reason: string
 ) => {
-  const newTeamObj = DEFAULT_TEAMS_DATA.find((t) => t._id === newTeamId) || DEFAULT_TEAMS_DATA[0];
+  const allTeamsOverride = [...DEFAULT_TEAMS_DATA, ...inMemoryTeams];
+  const newTeamObj = allTeamsOverride.find((t) => t._id === newTeamId) || allTeamsOverride[0];
 
   // Update memory store
   const memWo = MOCK_WORK_ORDERS.find((w) => w._id === workOrderId || w.workOrderCode === workOrderId);

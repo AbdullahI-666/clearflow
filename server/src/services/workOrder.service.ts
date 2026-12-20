@@ -291,6 +291,28 @@ export const create = async (clientId: string, data: any) => {
     console.error('Failed to dispatch new request notifications:', notifErr);
   }
 
+  // Attempt automatic team assignment (50% proximity, 30% workload, 20% rating)
+  try {
+    const assignResult = await autoAssign(newOrderObj._id);
+    if (assignResult?.bestTeam) {
+      await notifService.create({
+        userId: clientId,
+        workOrderId: newOrderObj._id,
+        type: 'NewAssignment',
+        title: 'Team Automatically Assigned',
+        message: `Request ${code} has been automatically assigned to ${assignResult.bestTeam.name}.`,
+        link: `/work-orders/${code}`,
+        metadata: {
+          workOrderId: newOrderObj._id,
+          workOrderCode: code,
+          teamName: assignResult.bestTeam.name,
+        },
+      });
+    }
+  } catch (assignErr) {
+    console.warn('[AutoAssign] Skipped or failed:', assignErr);
+  }
+
   return newOrderObj;
 };
 
