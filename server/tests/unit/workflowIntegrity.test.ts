@@ -147,6 +147,72 @@ describe('Workflow Integrity (A2)', () => {
     expect(afterClient.status).toBe('Closed');
   });
 
+  it('G1: POST /reject returns Assigned order to Open, clears team, excludes declining team from autoAssign, and notifies client & admin', async () => {
+    const { rejectWorkOrder } = await import('../../src/services/workOrder.service.js');
+    const { autoAssign } = await import('../../src/services/assignment.service.js');
+    const { DEFAULT_TEAMS_DATA } = await import('../../src/controllers/team.controller.js');
+    const notifService = await import('../../src/services/notification.service.js');
+
+    const teamAId = `team_g1_a_${Date.now()}`;
+    const teamBId = `team_g1_b_${Date.now()}`;
+    DEFAULT_TEAMS_DATA.push(
+      { _id: teamAId, name: 'G1 Team Alpha', categoryId: 'cat_g1', zoneLat: 31.47, zoneLng: 74.27, isActive: true, activeOrderCount: 0, averageRating: 4.9, members: [] },
+      { _id: teamBId, name: 'G1 Team Beta', categoryId: 'cat_g1', zoneLat: 31.471, zoneLng: 74.271, isActive: true, activeOrderCount: 0, averageRating: 4.7, members: [] },
+    );
+
+    const woId = `g1_${Date.now()}`;
+    const woCode = `WO-G1-${Date.now()}`;
+    const clientId = '65f000000000000000000002';
+    MOCK_WORK_ORDERS.push({
+      _id: woId,
+      workOrderCode: woCode,
+      clientId: { _id: clientId, name: 'G1 Client', email: 'g1.client@example.test' },
+      teamId: { _id: teamAId, name: 'G1 Team Alpha' },
+      categoryId: { _id: 'cat_g1', name: 'Cleaning' },
+      status: 'Assigned',
+      isAccepted: true,
+      locationAddress: 'G1 Test Block',
+      locationLat: 31.47,
+      locationLng: 74.27,
+      description: 'G1 decline reassignment regression test order',
+      urgency: 'Medium',
+      createdAt: new Date(),
+    } as any);
+
+    // Direct PATCH Assigned -> Open MUST remain blocked (409)
+    const directRes = await fetch(`${baseUrl}/api/work-orders/${woId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ status: 'Open' }),
+    });
+    expect(directRes.status).toBe(409);
+
+    // Reject handler must return order to Open, clear team, save reason, exclude teamAId, notify client & admin
+    const updated: any = await rejectWorkOrder(woId, 'worker_g1_a', 'FieldTeam', 'Tech Alpha', 'Equipment unavailable');
+    expect(updated.status).toBe('Open');
+    expect(updated.teamId).toBeNull();
+    expect(updated.isAccepted).toBe(false);
+    expect(updated.rejectionReason).toBe('Equipment unavailable');
+    expect(updated.excludedTeamIds).toContain(teamAId);
+    expect(updated.declineHistory?.length).toBeGreaterThanOrEqual(1);
+
+    const clientNotifs = await notifService.getByUser(clientId);
+    const adminNotifs = await notifService.getByUser('65f000000000000000000001');
+    expect(clientNotifs.some((n) => n.workOrderId === woId && /open|reassign/i.test(n.message))).toBe(true);
+    expect(adminNotifs.some((n) => n.workOrderId === woId && /reassign/i.test(n.message))).toBe(true);
+
+    // autoAssign must exclude teamAId and choose teamBId instead
+    const assigned = await autoAssign(woId);
+    expect(assigned?.bestTeam?._id).toBe(teamBId);
+    expect(assigned?.bestTeam?._id).not.toBe(teamAId);
+
+    // Cleanup temp teams
+    const idxA = DEFAULT_TEAMS_DATA.findIndex((t) => t._id === teamAId);
+    if (idxA !== -1) DEFAULT_TEAMS_DATA.splice(idxA, 1);
+    const idxB = DEFAULT_TEAMS_DATA.findIndex((t) => t._id === teamBId);
+    if (idxB !== -1) DEFAULT_TEAMS_DATA.splice(idxB, 1);
+  });
+
   it('DEF-06: verifyServiceQuality falls back safely to Express libvips when Flask AI service is unavailable', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('flask_down'));
     try {

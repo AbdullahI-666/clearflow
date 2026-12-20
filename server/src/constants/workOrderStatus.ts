@@ -19,6 +19,10 @@ export type WorkOrderStatus = (typeof WORK_ORDER_STATUSES)[number];
  *   Flagged -> PendingReview | Closed | Cancelled
  *   Closed -> [] (terminal)
  *   Cancelled -> [] (terminal)
+ *
+ * Exception: Assigned -> Open is allowed ONLY through the dedicated
+ * rejectWorkOrder handler (POST /api/work-orders/:id/reject), which clears
+ * the assignment and excludes the declining team from auto-reassignment.
  */
 export const ALLOWED_STATUS_TRANSITIONS: Record<WorkOrderStatus, readonly WorkOrderStatus[]> = {
   Open: ['Assigned', 'InProgress', 'Flagged', 'Cancelled'],

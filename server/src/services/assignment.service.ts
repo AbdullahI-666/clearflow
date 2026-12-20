@@ -29,6 +29,13 @@ export const autoAssign = async (workOrderId: string) => {
     }
 
     if (teamRows && teamRows.length > 0) {
+      const memMatch = MOCK_WORK_ORDERS.find((w) => w._id === workOrderId || w.workOrderCode === workOrderId);
+      const excludedDbSet = new Set<string>(
+        Array.isArray((memMatch as any)?.excludedTeamIds)
+          ? (memMatch as any).excludedTeamIds.map((x: any) => String(x))
+          : []
+      );
+      teamRows = teamRows.filter((t: any) => !excludedDbSet.has(String(t.id)));
       let bestTeam: any = null;
       let bestScore = -1;
       const scoringResults: any[] = [];
@@ -70,14 +77,78 @@ export const autoAssign = async (workOrderId: string) => {
     }
   }
 
-  // In-memory fallback dispatch dynamically matching category
+  // In-memory fallback dispatch dynamically matching category, scoring proximity/workload/rating,
+  // and excluding any team that previously declined this work order.
   const memWo = MOCK_WORK_ORDERS.find((w) => w._id === workOrderId || w.workOrderCode === workOrderId);
   if (memWo) {
-    const catId = typeof memWo.categoryId === 'object' ? (memWo.categoryId as any)?._id : memWo.categoryId;
-    const assignedTeam = DEFAULT_TEAMS_DATA.find((t) => t.categoryId === catId) || DEFAULT_TEAMS_DATA[0];
-    memWo.teamId = assignedTeam as any;
-    memWo.status = 'Assigned' as any;
-    return { bestTeam: assignedTeam, scores: [] };
+    const excludedSet = new Set<string>(
+      Array.isArray((memWo as any).excludedTeamIds)
+        ? (memWo as any).excludedTeamIds.map((x: any) => String(x))
+        : []
+    );
+    const catId = typeof memWo.categoryId === 'object' ? String((memWo.categoryId as any)?._id || '') : String(memWo.categoryId || '');
+    const catName = typeof memWo.categoryId === 'object' ? String((memWo.categoryId as any)?.name || '').toLowerCase() : '';
+
+    const eligibleTeams = DEFAULT_TEAMS_DATA.filter((t) => {
+      if (!t || t.isActive === false) return false;
+      const tid = String(t._id || t.id || '');
+      if (excludedSet.has(tid)) return false;
+      if (Array.isArray(t.members) && t.members.some((m: any) => excludedSet.has(String(m?._id || m?.id || m)))) return false;
+      return true;
+    });
+
+    let candidates = eligibleTeams.filter((t) => {
+      const tCatId = typeof t.categoryId === 'object' ? String(t.categoryId?._id || '') : String(t.categoryId || '');
+      const tCatName = typeof t.categoryId === 'object' ? String(t.categoryId?.name || '').toLowerCase() : String(t.categoryName || '').toLowerCase();
+      return (catId && tCatId === catId) || (catName && (tCatName === catName || (Array.isArray(t.serviceCategories) && t.serviceCategories.some((sc: string) => sc.toLowerCase() === catName))));
+    });
+    if (candidates.length === 0) candidates = eligibleTeams;
+
+    if (candidates.length > 0) {
+      const woLat = Number(memWo.locationLat) || 31.4697;
+      const woLng = Number(memWo.locationLng) || 74.2728;
+      let bestTeam: any = null;
+      let bestScore = -1;
+      const scoringResults: any[] = [];
+
+      for (const team of candidates) {
+        const tLat = Number(team.zoneLat ?? team.zone_lat) || 31.4697;
+        const tLng = Number(team.zoneLng ?? team.zone_lng) || 74.2728;
+        const activeCount = Number(team.activeOrderCount ?? team.active_order_count ?? 0);
+        const avgRating = Number(team.averageRating ?? team.average_rating ?? 4.8);
+        const distance = haversineDistance(tLat, tLng, woLat, woLng);
+        const proximityScore = 1 / (distance + 1);
+        const workloadScore = 1 / (1 + activeCount);
+        const ratingScore = avgRating / 5;
+        const compositeScore = 0.5 * proximityScore + 0.3 * workloadScore + 0.2 * ratingScore;
+
+        scoringResults.push({
+          teamId: team._id || team.id,
+          name: team.name,
+          distanceKm: Math.round(distance * 100) / 100,
+          activeOrderCount: activeCount,
+          averageRating: Math.round(avgRating * 100) / 100,
+          proximityScore: Math.round(proximityScore * 100) / 100,
+          workloadScore: Math.round(workloadScore * 100) / 100,
+          ratingScore: Math.round(ratingScore * 100) / 100,
+          compositeScore: Math.round(compositeScore * 100) / 100,
+        });
+        if (compositeScore > bestScore) {
+          bestScore = compositeScore;
+          bestTeam = team;
+        }
+      }
+
+      if (bestTeam) {
+        const bestEntry = scoringResults.find((s) => s.teamId === (bestTeam._id || bestTeam.id));
+        memWo.teamId = bestTeam as any;
+        memWo.status = 'Assigned' as any;
+        (memWo as any).assignedAt = new Date();
+        (memWo as any).assignmentDetails = { method: 'Auto', ...bestEntry };
+        bestTeam.activeOrderCount = Number(bestTeam.activeOrderCount ?? 0) + 1;
+        return { bestTeam, scores: scoringResults };
+      }
+    }
   }
 
   return null;

@@ -856,8 +856,10 @@ export const acceptWorkOrder = async (
 };
 
 /**
- * Reject a service request (Field Team or Admin)
- * Sets status: 'Closed', isAccepted: false, and notifies the client
+ * Decline/reject an assigned service request (Field Team or Admin).
+ * Returns the work order to 'Open' (never 'Closed'), clears assignment,
+ * records the decline & reason, excludes the declining team from future
+ * auto-assignment for this order, and notifies both Client and Admin.
  */
 export const rejectWorkOrder = async (
   id: string,
@@ -866,24 +868,91 @@ export const rejectWorkOrder = async (
   userName: string = 'Technician',
   reason?: string
 ) => {
+  const declineReason = (reason || 'Declined by dispatch/crew').trim();
   let targetWo: any = null;
-
-  try {
-    await dbQuery(
-      `UPDATE work_orders SET is_accepted = false, status = 'Closed', closed_at = NOW(), rejection_reason = $1, updated_at = NOW() WHERE id::text = $2 OR work_order_code = $2`,
-      [reason || 'Declined by dispatch/crew', id]
-    );
-  } catch (_) {}
+  let declinedTeamId: string | undefined;
 
   const mockWo = MOCK_WORK_ORDERS.find(w => w._id === id || w.workOrderCode === id);
   if (mockWo) {
+    if (mockWo.status !== 'Open' && mockWo.status !== 'Assigned') {
+      throw new ApiError(409, `Cannot decline work order in status '${mockWo.status}'.`);
+    }
+    const rawTeam = mockWo.teamId;
+    declinedTeamId = typeof rawTeam === 'object' ? String(rawTeam?._id || rawTeam?.id || '') : (rawTeam ? String(rawTeam) : '');
+    const excluded: string[] = Array.isArray((mockWo as any).excludedTeamIds)
+      ? [...(mockWo as any).excludedTeamIds]
+      : [];
+    if (declinedTeamId && !excluded.includes(declinedTeamId)) excluded.push(declinedTeamId);
+    if (userId && !excluded.includes(String(userId))) excluded.push(String(userId));
+
+    const history: any[] = Array.isArray((mockWo as any).declineHistory)
+      ? [...(mockWo as any).declineHistory]
+      : [];
+    history.push({
+      teamId: declinedTeamId || undefined,
+      userId: userId || undefined,
+      userName,
+      userRole: userRole || 'FieldTeam',
+      reason: declineReason,
+      declinedAt: new Date().toISOString(),
+    });
+
+    (mockWo as any).excludedTeamIds = excluded;
+    (mockWo as any).declineHistory = history;
     (mockWo as any).isAccepted = false;
-    mockWo.status = 'Closed';
-    (mockWo as any).closedAt = new Date();
-    mockWo.progressStage = 'Request Declined';
-    (mockWo as any).rejectionReason = reason || 'Declined by dispatch/crew';
-    if (!targetWo) targetWo = mockWo;
+    (mockWo as any).assignedAt = undefined;
+    (mockWo as any).assignedWorkerId = undefined;
+    (mockWo as any).assignedWorker = undefined;
+    (mockWo as any).teamId = null;
+    (mockWo as any).closedAt = undefined;
+    mockWo.status = 'Open';
+    mockWo.progressPercentage = 0;
+    mockWo.progressStage = 'Open — Reassignment Needed';
+    (mockWo as any).rejectionReason = declineReason;
+    targetWo = mockWo;
     persistWorkOrders();
+  }
+
+  try {
+    const existingRows = await dbQuery(
+      `SELECT id, team_id, status FROM work_orders WHERE id::text = $1 OR work_order_code = $1 LIMIT 1`,
+      [id]
+    );
+    if (existingRows && existingRows.length > 0) {
+      const dbRow = existingRows[0];
+      if (!declinedTeamId && dbRow.team_id) declinedTeamId = String(dbRow.team_id);
+      if (dbRow.status === 'Closed' || dbRow.status === 'Cancelled') {
+        if (!targetWo) throw new ApiError(409, `Cannot decline work order in status '${dbRow.status}'.`);
+      } else {
+        await dbQuery(
+          `UPDATE work_orders
+           SET team_id = NULL, is_accepted = false, status = 'Open', assigned_at = NULL, closed_at = NULL,
+               progress_percentage = 0, progress_stage = 'Open — Reassignment Needed',
+               rejection_reason = $1, updated_at = NOW()
+           WHERE id = $2`,
+          [declineReason, dbRow.id]
+        );
+        if (declinedTeamId) {
+          await dbQuery(
+            `UPDATE field_teams SET active_order_count = GREATEST(0, active_order_count - 1) WHERE id::text = $1`,
+            [declinedTeamId]
+          );
+          await dbQuery(`DELETE FROM assignments WHERE work_order_id = $1`, [dbRow.id]);
+        }
+        if (!targetWo) {
+          targetWo = {
+            _id: dbRow.id,
+            status: 'Open',
+            teamId: null,
+            isAccepted: false,
+            rejectionReason: declineReason,
+            excludedTeamIds: [declinedTeamId, userId].filter(Boolean),
+          };
+        }
+      }
+    }
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
   }
 
   if (!targetWo) {
@@ -895,9 +964,13 @@ export const rejectWorkOrder = async (
   const catName = targetWo.categoryId?.name || 'Facility Service';
 
   emitWorkOrderUpdate(targetWo._id.toString(), {
-    status: 'Closed',
+    status: 'Open',
+    teamId: null,
     isAccepted: false,
-    progressStage: 'Request Declined',
+    progressPercentage: 0,
+    progressStage: 'Open — Reassignment Needed',
+    rejectionReason: declineReason,
+    excludedTeamIds: targetWo.excludedTeamIds || [],
   });
 
   try {
@@ -905,30 +978,33 @@ export const rejectWorkOrder = async (
       userId: clientId,
       workOrderId: targetWo._id.toString(),
       type: 'StatusUpdate',
-      title: 'Service Request Declined',
-      message: `Your service request ${woCode} (${catName}) could not be accepted at this time${reason ? `: "${reason}"` : '.'}. Please submit a new request or contact facility support.`,
+      title: 'Work Order Returned to Open',
+      message: `Your service request ${woCode} (${catName}) was declined by ${userName} ("${declineReason}") and has been returned to Open for automatic reassignment.`,
+      link: `/work-orders/${woCode}`,
       metadata: {
         workOrderId: targetWo._id.toString(),
         workOrderCode: woCode,
-        status: 'Closed',
-        rejectionReason: reason,
+        status: 'Open',
+        rejectionReason: declineReason,
+        declinedTeamId: declinedTeamId || undefined,
       },
     });
 
-    if (userRole === 'FieldTeam') {
-      await notifService.create({
-        roles: ['Admin'],
+    await notifService.create({
+      roles: ['Admin'],
+      workOrderId: targetWo._id.toString(),
+      type: 'StatusUpdate',
+      title: 'Work Order Declined — Reassignment Needed',
+      message: `${userName} declined service request ${woCode} ("${declineReason}"). Order returned to Open for reassignment; declining team excluded from auto-assignment.`,
+      link: `/work-orders/${woCode}`,
+      metadata: {
         workOrderId: targetWo._id.toString(),
-        type: 'StatusUpdate',
-        title: 'Work Request Declined',
-        message: `Technician declined service request ${woCode}${reason ? `: ${reason}` : ''}. Reassignment needed.`,
-        metadata: {
-          workOrderId: targetWo._id.toString(),
-          workOrderCode: woCode,
-          status: 'Closed',
-        },
-      });
-    }
+        workOrderCode: woCode,
+        status: 'Open',
+        rejectionReason: declineReason,
+        declinedTeamId: declinedTeamId || undefined,
+      },
+    });
   } catch (err) {
     console.error('Failed to send rejection notification:', err);
   }
