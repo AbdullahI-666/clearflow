@@ -1,57 +1,60 @@
 # ClearFlow Phase 4 Final Facts (Repository-Verified)
 
-**Generated:** 2026-12-19 | **Branch:** `fix/phase4-final` (branched from `fix/workflow-integrity` `3d59172`; `main` untouched)
+**Updated:** 2026-12-21 (G9 reconciliation) | **Branch:** `fix/phase4-closeout` (branched from `fix/phase4-final` `0e7cd26`; `main` `300260e` untouched)
 
-## 1. Branch & Final Commit Hash
-- **Branch:** `fix/phase4-final`
-- **Previous base commits:** `main` = `300260e`, `fix/security-hardening` = `c6fe46d`, `fix/workflow-integrity` = `3d59172`
-- **Commits on `fix/phase4-final` prior to final evidence commit:**
-  - `bdd71e2` — `fix(security): scrub removed master passwords, use bcrypt on admin delete, add .env.demo.example`
-  - `d696ff0` — `fix(workflow): align UI and server completion statuses with unified state machine (T2)`
-  - `04dd8b6` — `feat(ai): wire /api/analytics/predict to Flask /predict with source=flask|fallback and proof (T4)`
-  - `df12b1c` — `docs(db): generate ERD, class diagram, and data dictionary from schema.sql (PB-38, T5)`
-  - *(Final evidence/T3/T6/T7/T8 commit is the HEAD commit of `fix/phase4-final` — verify with `git log -1 --oneline`.)*
+## 1. Branch & Commit Summary
+- **Branch:** `fix/phase4-closeout`
+- **Previous base commits:** `main` = `300260e`, `fix/security-hardening` = `c6fe46d`, `fix/workflow-integrity` = `3d59172`, `fix/phase4-final` = `0e7cd26`
+- **Commits on `fix/phase4-closeout` (one per group G1–G8, prior to G9/G10):**
+  - `245a708` — `fix(workflow): return declined order to Open, exclude declining team, notify client & admin (G1)`
+  - `0ce2ae0` — `fix(vision): flag unreadable or unfetchable photos instead of auto-passing (G2)`
+  - `7a5168c` — `feat(forecast): aggregate >=14d history for Flask forecaster_v1 and seed demo history (G3)`
+  - `22b0e31` — `feat(dispatch): invoke autoAssign on work order creation with scoring breakdown (G4)`
+  - `0b0073e` — `test(ai): add synthetic before/after fixtures and 3-case TC-08 verification (G5)`
+  - `e4e6ea7` — `docs(swagger): add static OpenAPI 3.0 spec for core route handlers (G6)`
+  - `d3c62fe` — `docs(screenshots): retake affected shots and add G1/G3/G6 evidence PNGs (G7)`
+  - `25e82b2` — `docs: add Phase 4 PR summary, deployment guide, and security notes (G8)`
 
-## 2. Commit Counts per Author & per Sprint Window
-Source: `git shortlog -sne --all` and `git log --format='%ad' --date=short`
-- **Per Author (prior to final evidence commit = 43 commits total):**
-  - Abdullah Ikram (`abdullahikram666@gmail.com`): **32** commits
-  - Ahsan Khalid (`l1s22bsse0051@ucp.edu.pk`): **11** commits
-- **Per Date & Sprint Window:**
+## 2. Commit Counts per Author & per Sprint Window (Single Verified Set)
+Measured at `25e82b2` using `git rev-list --count HEAD`, `git shortlog -sn HEAD`, and `git rev-list --count --since='2026-12-01T00:00:00Z' HEAD`. (Replaces the earlier pre-closeout 43/44 vs 46 discrepancy.)
+- **Total Commits at `25e82b2`:** **54** *(excludes G9 and G10 documentation commits added right after)*
+- **Per Author:**
+  - Abdullah Ikram: **43** commits
+  - Ahsan Khalid: **11** commits
+  - Sum: `43 + 11 = 54`
+- **Per Sprint Window:**
   - Initial / Baseline (`2026-09-14`): **2** commits
-  - Sprint 9 (`19 Oct – 2 Nov 2026`): **6** commits (`2026-10-19`: 1, `2026-10-26`: 3, `2026-10-28`: 1, `2026-11-02`: 1)
-  - Sprint 10 (`24 Nov 2026`): **11** commits
-  - Sprint 11 (from `1 Dec 2026`): **24** commits (`2026-12-12`: 9, `2026-12-13`: 6, `2026-12-14`: 1, `2026-12-18`: 2, `2026-12-19`: 6; **+1** after final evidence commit = **25** commits in Sprint 11, **44** total)
+  - Sprint 9 (`2026-10-16` – `2026-11-02`): **6** commits
+  - Sprint 10 (`2026-11-13` – `2026-11-30`): **11** commits
+  - Sprint 11 (from `2026-12-01`): **35** commits
+  - Sum: `2 + 6 + 11 + 35 = 54`
 
-## 3. Route Handlers & Database Counts
-- **REST Route Handlers:** **145** (`router.(get|post|put|patch|delete)(` across 16 files in `server/src/routes/*.ts`).
-- **Swagger UI:** Mounted at `/api-docs` (`server/src/app.ts:85`). Note: `swagger_api_docs.png` visually confirms Swagger currently renders `"No operations defined in spec!"` because route files lack OpenAPI JSDoc annotations.
+## 3. Route Handlers, OpenAPI & Database Counts
+- **REST Route Handlers:** **145** (`router.(get|post|put|patch|delete)(` across `server/src/routes/*.ts`).
+- **Swagger / OpenAPI (`/api-docs`):** Static OpenAPI 3.0.0 spec (`server/src/config/openapi.ts`) documents **63 paths / 69 operations** out of **145** handlers (**47.6%** coverage). Visually verified in `evidence/screenshots/swagger_api_docs.png`.
 - **Database Schema (`server/src/config/schema.sql`, incorporating migrations `001` and `004`):**
   - **Tables:** **18**
   - **Columns:** **255**
   - **Foreign Keys:** **32**
   - Artifacts: `docs/db/erd.mmd`, `docs/db/erd.png`, `docs/db/class_diagram.mmd`, `docs/db/class_diagram.png`, `docs/db/data_dictionary.md`.
 
-## 4. Final Test Totals & Defect Status
-- **Automated Tests:** **42 passed / 0 failed** (Server Vitest **32/32** in 6 files + AI Service pytest **10/10** on `.venv`).
-- **Client Lint (separate from tests):** `oxlint` **0 errors, 631 warnings** across 135 files.
-- **Defects (`DEF-01`–`DEF-13`):** **13 Fixed / 0 Open** (`evidence/phase4_update/defects_after.csv`).
-- **Live E2E API Suite (`verify_phase4.mjs`):** **17 Pass / 0 Fail / 3 Not verified (browser-only)**.
-- **Mobile 375×812 Overflow (`mobile_overflow.csv`):** **9 / 9 pages PASS** (`scrollWidth = 375`, `innerWidth = 375`).
-- **Screenshots (`evidence/screenshots/manifest.csv`):** **25 OK visually inspected** (incl. 4 `summary_form_1..4.png` copies) / **3 NOT VERIFIED** (Jira, GitHub PRs, Netlify).
+## 4. Final Test Totals & Defect Status (Tests vs Lint Separated)
+- **Automated Tests:** **48 passed / 0 failed** (`npm test`, exit `0`):
+  - Server Vitest 3.2.7: **37 passed / 0 failed** (6 files)
+  - AI Service pytest 9.1.1 (`.venv`): **11 passed / 0 failed**
+- **Client Lint (static analysis — NOT a test):** `oxlint` **0 errors, 631 warnings** (135 files, `112ms`).
+- **Defects (`DEF-01`–`DEF-21`):**
+  - Original audit (`DEF-01`–`DEF-13`): **13 Fixed / 0 Open**
+  - Closeout findings (`DEF-14`–`DEF-21`): **4 Fixed** (`DEF-14`–`DEF-17`), **1 Partially Fixed** (`DEF-18`), **3 Open** (`DEF-19`, `DEF-20`, `DEF-21`). See `evidence/phase4_final/new_findings.md` and `evidence/phase4_update/defects_after.csv`.
+- **Live API E2E (`npm run verify:phase4`):** **17 Pass / 0 Fail / 3 Not verified (browser-only)**:
+  - `TC-09` (live map): covered visually by `evidence/screenshots/admin_05_live_map_reports.png`.
+  - `TC-19` (mobile 375×812): covered by `evidence/phase4_final/mobile_overflow.csv` (**9/9 pages PASS**).
+  - `TC-10` (30s live GPS interval): remains **`NOT VERIFIED`**.
+- **Screenshots (`evidence/screenshots/manifest.csv`):** **28 OK visually inspected** (incl. 4 `summary_form_1..4.png` copies and new `field_06_decline_job.png`, `admin_07_order_reassigned.png`, `analytics_forecast_flask.png`, retaken `swagger_api_docs.png`) / **3 NOT VERIFIED** (Jira, GitHub PRs, Netlify).
 
-## 5. Feature Status Changes from T2–T5
-- **`F-14` (Work Order Status Transitions & Validation):** Confirmed **`Complete`** — T2 aligned `WorkOrderDetail.tsx` (`Completed` -> `Closed`) and `workOrder.service.ts` (`PendingClientConfirmation` -> `PendingReview`, `Completed` -> `Closed`, `RevisionRequired` -> `Flagged`) to the unified 7-status enum; `status_transitions.csv` documents every action.
-- **`F-26` (7-Day Workload Demand Forecasting):** Upgraded from `Partially Implemented` to **`Complete`** — T4 wired `GET /api/analytics/predict` to Flask `POST ${AI_SERVICE_URL}/predict` (5s timeout) with `source: "flask" | "fallback"` and logged path (`evidence/phase4_final/ai_path_proof.md`).
-- **`F-29` (AI Before/After Image Verification):** Confirmed **`Complete`** — T4 standardized `source: "flask" | "fallback"` and unit-tested both paths.
-- **`F-35` (Swagger / OpenAPI Documentation):** Downgraded to **`Partially Implemented`** — `/api-docs` loads cleanly (`swagger_api_docs.png`), but visually shows `"No operations defined in spec!"` because JSDoc `@openapi` blocks are absent.
-- **`PB-38` (Database Diagrams from `schema.sql`):** Upgraded to **`Complete`** — ERD, class diagram, and data dictionary generated directly from `schema.sql` (`docs/db/`).
+## 5. Story Points Note (`PB-40` & `PB-41`)
+- `PB-40 = 8` and `PB-41 = 13` in `README.md` were **proposed by Antigravity and are NOT confirmed by the team**. The team must confirm or adjust them in Jira.
 
-## 6. Story Points Note (PB-40 & PB-41)
-- `README.md:382-383` lists **PB-40 = 8 story points** and **PB-41 = 13 story points**.
-- **Important:** Those story points came from README rows added by Antigravity and are **NOT confirmed by the team**. The team must verify or adjust them in Jira.
-
-## 7. Secret Scrubbing Note (T1)
-- Removed master passwords found in **16 working-tree files** were scrubbed (`48` literal replacements + `5` hardcoded password assignments replaced with env reads in `scripts/test-personas-and-remember.mjs`, plus `server/test_auth_f01_f05.js` deleted and `user.controller.ts` switched to `bcrypt.compare`).
-- Final working-tree scan returned **0 files** containing removed master passwords.
-- Git history scan (`git log -S`, without printing values or rewriting history) confirmed **22 historical files** contain at least one removed master password literal in earlier commits.
+## 6. Secret Scrubbing Note
+- Final working-tree scan results are recorded in G10 (counts only, zero secret values printed).
+- Git history scan (`git log -S`, without rewriting history) confirmed **22 historical files** contain at least one removed master password literal; filenames and remediation options are listed in `docs/SECURITY_NOTES.md`.
