@@ -44,7 +44,7 @@ export const buildReportPdfBuffer = async (workOrderData: any): Promise<Buffer> 
       doc.fillColor('#6D28D9').fontSize(8.5).font('Helvetica-Bold')
         .text('FACILITY MANAGEMENT & OPERATIONS • PAKISTAN', 40, 81, { width: contentWidth, align: 'center', characterSpacing: 0.5 });
       doc.fillColor('#64748B').fontSize(7.5).font('Helvetica')
-        .text('Lahore, Punjab, Pakistan   •   support@clearflow.pk   •   +92 42 35889104   •   NTN: 8492015-7   •   PRA Reg: LHR-92014', 40, 93, { width: contentWidth, align: 'center' });
+        .text('Lahore, Punjab, Pakistan   •   support@clearflow.pk   •   Service Completion Record', 40, 93, { width: contentWidth, align: 'center' });
 
       // Subtle Divider
       doc.strokeColor('#E2E8F0').lineWidth(1).moveTo(40, 107).lineTo(pageWidth - 40, 107).stroke();
@@ -193,7 +193,7 @@ export const buildReportPdfBuffer = async (workOrderData: any): Promise<Buffer> 
       doc.roundedRect(sealX, signY + 8, 155, 48, 4).fillAndStroke('#F8FAFC', '#7C3AED');
       doc.fillColor('#6D28D9').fontSize(7.5).font('Helvetica-Bold').text('DIGITAL COMPLIANCE SEAL', sealX, signY + 14, { width: 155, align: 'center' });
       doc.fillColor('#1E293B').fontSize(7).font('Helvetica').text('CLEARFLOW VERIFIED • PAKISTAN REGISTRY', sealX, signY + 25, { width: 155, align: 'center' });
-      doc.fillColor('#64748B').fontSize(6.5).font('Courier').text('PRA & ISO COMPLIANT RECORD', sealX, signY + 36, { width: 155, align: 'center' });
+      doc.fillColor('#64748B').fontSize(6.5).font('Courier').text('CLEARFLOW SERVICE RECORD', sealX, signY + 36, { width: 155, align: 'center' });
 
       // 9. FOOTER
       const footerY = doc.page.height - 35;
@@ -201,7 +201,7 @@ export const buildReportPdfBuffer = async (workOrderData: any): Promise<Buffer> 
       doc.fillColor('#DDD6FE').fontSize(7.5).font('Helvetica')
         .text('ClearFlow Facility Services Pakistan • 14-E Main Boulevard, Gulberg, Lahore • support@clearflow.pk', 40, footerY, { width: contentWidth, align: 'center' });
       doc.fillColor('#A7F3D0').fontSize(6.5).font('Helvetica')
-        .text('Electronically generated report under Pakistan Digital Records Framework. NTN: 8492015-7 • PRA Reg: LHR-92014', 40, footerY + 11, { width: contentWidth, align: 'center' });
+        .text('Electronically generated service completion report by ClearFlow.', 40, footerY + 11, { width: contentWidth, align: 'center' });
 
       doc.end();
     } catch (err) {
@@ -251,7 +251,7 @@ export const buildInvoicePdfBuffer = async (invoiceData: any): Promise<Buffer> =
       doc.fillColor('#6D28D9').fontSize(8.5).font('Helvetica-Bold')
         .text('COMMERCIAL TAX INVOICE • BILLING STATEMENT', 40, 81, { width: contentWidth, align: 'center', characterSpacing: 0.5 });
       doc.fillColor('#64748B').fontSize(7.5).font('Helvetica')
-        .text('Lahore, Punjab, Pakistan   •   billing@clearflow.pk   •   NTN: 8492015-7   •   PRA Reg: LHR-92014', 40, 93, { width: contentWidth, align: 'center' });
+        .text('ClearFlow Facility Management   •   billing@clearflow.pk   •   Digital Billing Statement', 40, 93, { width: contentWidth, align: 'center' });
 
       // Subtle Divider
       doc.strokeColor('#E2E8F0').lineWidth(1).moveTo(40, 107).lineTo(pageWidth - 40, 107).stroke();
@@ -314,11 +314,11 @@ export const buildInvoicePdfBuffer = async (invoiceData: any): Promise<Buffer> =
 
       row2Y += 15;
       doc.font('Helvetica-Bold').fontSize(8).fillColor('#475569').text('Bank Partner:', col2X + 8, row2Y);
-      doc.font('Helvetica').fillColor('#0F172A').text('Meezan Bank Limited', col2X + 85, row2Y, { width: 155 });
+      doc.font('Helvetica').fillColor('#0F172A').text('ClearFlow Platform Settlement', col2X + 85, row2Y, { width: 155 });
 
       row2Y += 15;
       doc.font('Helvetica-Bold').fontSize(8).fillColor('#475569').text('IBAN / Account:', col2X + 8, row2Y);
-      doc.font('Helvetica').fillColor('#0F172A').text('PK76 MEZN 0001 0284 9201 04', col2X + 85, row2Y, { width: 155 });
+      doc.font('Helvetica').fillColor('#0F172A').text(invoiceData.invoiceCode || 'Pending Reference', col2X + 85, row2Y, { width: 155 });
 
       row2Y += 15;
       doc.font('Helvetica-Bold').fontSize(8).fillColor('#475569').text('Mobile Wallet:', col2X + 8, row2Y);
@@ -381,7 +381,7 @@ export const buildInvoicePdfBuffer = async (invoiceData: any): Promise<Buffer> =
       doc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A').text(`PKR ${Number(subtotal).toFixed(2)}`, totalBlockX + 110, sumY, { width: 98, align: 'right' });
 
       sumY += 16;
-      doc.font('Helvetica').fontSize(8.5).fillColor('#64748B').text('PRA Tax (15%):', totalBlockX + 12, sumY);
+      doc.font('Helvetica-Bold').fontSize(8).fillColor('#64748B').text('Estimated Tax (15%):', totalBlockX + 12, sumY);
       doc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A').text(`PKR ${Number(tax).toFixed(2)}`, totalBlockX + 110, sumY, { width: 98, align: 'right' });
 
       sumY += 20;
@@ -395,8 +395,8 @@ export const buildInvoicePdfBuffer = async (invoiceData: any): Promise<Buffer> =
       doc.fillColor('#6D28D9').fontSize(8).font('Helvetica-Bold').text('PAYMENT INSTRUCTIONS & REMITTANCE POLICY', 48, totalBlockY + 8);
       doc.fillColor('#4B5563').fontSize(7.5).font('Helvetica')
         .text(`• Reference Code: Quote "${invoiceData.invoiceCode || 'INV'}" on all bank and wallet transfers.`, 48, totalBlockY + 22)
-        .text('• Settlement Options: Meezan Bank, EasyPaisa, JazzCash, or Cash on Site.', 48, totalBlockY + 34)
-        .text('• Currency: All remittances are processed in PKR under Punjab Revenue Authority rules.', 48, totalBlockY + 46)
+        .text('• Settlement Options: Recorded in ClearFlow PKR billing ledger.', 48, totalBlockY + 34)
+        .text('• Currency: All amounts are recorded in PKR.', 48, totalBlockY + 46)
         .text('• Support: Billing inquiries should be routed to billing@clearflow.pk or +92 42 35889104.', 48, totalBlockY + 58)
         .text('• Late Settlement: Standard 30-day payment term applies.', 48, totalBlockY + 70);
 
@@ -405,15 +405,15 @@ export const buildInvoicePdfBuffer = async (invoiceData: any): Promise<Buffer> =
       doc.strokeColor('#E2E8F0').lineWidth(1).moveTo(40, sealY).lineTo(pageWidth - 40, sealY).stroke();
 
       doc.font('Helvetica-Bold').fontSize(8).fillColor('#1E293B').text('Financial Comptroller Signature:', 50, sealY + 12);
-      doc.font('Helvetica-Bold').fontSize(10).fillColor('#6D28D9').text('ClearFlow Treasury (Lahore Hub)', 50, sealY + 25);
-      doc.font('Helvetica').fontSize(7).fillColor('#64748B').text('Certified Electronic Invoice • Punjab Revenue Authority (PRA)', 50, sealY + 39);
+      doc.font('Helvetica-Bold').fontSize(10).fillColor('#6D28D9').text('ClearFlow Billing System', 50, sealY + 25);
+      doc.font('Helvetica').fontSize(7).fillColor('#64748B').text('Digitally Generated Electronic Invoice', 50, sealY + 39);
 
       // Certification Box
       const certX = 350;
       doc.roundedRect(certX, sealY + 8, 205, 46, 4).fillAndStroke('#F8FAFC', '#7C3AED');
       doc.fillColor('#6D28D9').fontSize(7.5).font('Helvetica-Bold').text('AUTHENTICATED TAX INVOICE', certX, sealY + 14, { width: 205, align: 'center' });
       doc.fillColor('#1E293B').fontSize(7).font('Helvetica').text('Certified by ClearFlow Pakistan Ledger', certX, sealY + 25, { width: 205, align: 'center' });
-      doc.fillColor('#059669').fontSize(6.5).font('Courier').text('STATUS: VERIFIED & AUDITED (PRA COMPLIANT)', certX, sealY + 36, { width: 205, align: 'center' });
+      doc.fillColor('#059669').fontSize(6.5).font('Courier').text('STATUS: RECORDED IN CLEARFLOW', certX, sealY + 36, { width: 205, align: 'center' });
 
       // 8. FOOTER
       const footerY = doc.page.height - 35;
@@ -557,7 +557,7 @@ export const buildWorkerMonthlyReportPdfBuffer = async (workerName: string = 'Fi
       doc.fillColor('#D97706').fontSize(9).font('Helvetica-Bold')
         .text('FIELD OPERATIONS & TECHNICIAN PERFORMANCE • PAKISTAN', 40, 91, { width: contentWidth, align: 'center', characterSpacing: 0.5 });
       doc.fillColor('#78716C').fontSize(8).font('Helvetica')
-        .text('Lahore Facility Command Center   •   operations@clearflow.pk   •   +92 42 35889104   •   Audit Standard ISO 9001', 40, 104, { width: contentWidth, align: 'center' });
+        .text('ClearFlow Operations   •   operations@clearflow.pk   •   Performance & Service Record', 40, 104, { width: contentWidth, align: 'center' });
 
       doc.strokeColor('#E7E5E4').lineWidth(1).moveTo(40, 118).lineTo(pageWidth - 40, 118).stroke();
 
@@ -670,7 +670,7 @@ export const buildWorkerMonthlyReportPdfBuffer = async (workerName: string = 'Fi
       doc.fillColor('#1C1917').fontSize(8.5).font('Helvetica-Bold').text('Facility Operations Supervisor', 54, signY + 12);
       doc.fillColor('#78716C').fontSize(8).font('Helvetica').text('Audited by: Engr. M. Farooq, Facility Operations Manager', 54, signY + 25);
       doc.fillColor('#059669').fontSize(8).font('Helvetica-Bold').text('Digital Signature: VERIFIED-CF-PK-2026-Q4-AUTH-992', 54, signY + 38);
-      doc.fillColor('#78716C').fontSize(7.5).font('Helvetica').text('Certified compliant with ClearFlow ISO 9001 Facility Auditing Standards', 54, signY + 50);
+      doc.fillColor('#78716C').fontSize(7.5).font('Helvetica').text('Generated by ClearFlow Operations System', 54, signY + 50);
 
       // Official Stamp
       doc.circle(pageWidth - 90, signY + 34, 24).lineWidth(1.5).stroke('#D97706');

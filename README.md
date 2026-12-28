@@ -375,9 +375,37 @@ By centralizing service requests, workforce coordination, communication, reporti
 
 ---
 
-## 📋 Product Backlog Additions (PB-40 & PB-41)
+## 📋 Product Backlog Status (PB-23 to PB-41)
 
-| ID | Epic | Title | User Story | Acceptance Criteria | Story Points | Status |
-|---|---|---|---|---|---:|---|
-| **PB-40** | Notifications | Notifications reliable for all events | As a user (Client, Field Team, or Admin), I want timely, accurate in-app and email notifications for every key workflow event so I never miss updates or see other users' alerts. | All 9 lifecycle events notify the right recipient(s) with link & timestamp; unread count updates live via polling/Socket.IO and drops on read/mark-all-read; cross-user read/delete returns 403; scheduler SLA/overload alerts deduplicate; email uses unified non-throwing helper with `EMAIL_ENABLED`. | 8 | In Review (Automated Tests Passed; Manual Screenshots NOT VERIFIED) |
-| **PB-41** | User Management | Field team registration with admin approval and CNIC verification | As an Administrator, I want new Field Team applicants to submit Pakistani CNIC details and wait for approval so only verified technicians can log in and accept jobs. | Field Team registers as `pending` (cannot log in) and Admin is notified; Pakistani CNIC (13 digits, 1-8 start, no fakes, unique) & mobile (`+923XXXXXXXXX`) validated on server/client; CNIC photos stored privately (JPG/PNG magic-byte check, admin-only route); Admin "Field Team Registrations" page shows masked CNIC in lists, full CNIC in details, Approve/Reject with reason, pending badge; applicant notified & emailed on decision. | 13 | In Review (Automated Tests Passed; Manual Screenshots NOT VERIFIED) |
+> **Sprint note:** Initial baseline (`2026-09-14`): 2 commits · Sprint 9 (`19 Oct – 2 Nov 2026`): 6 commits · Sprint 10 (`24 Nov 2026`): 11 commits · Sprint 11 (`from 1 Dec 2026`): 35 commits through `25e82b2` (total **54** commits on `fix/phase4-closeout`: Abdullah Ikram **43**, Ahsan Khalid **11**; excludes the G9/G10 documentation commits).  
+> **Story points note:** **PB-40 (8)** and **PB-41 (13)** are **proposed, not confirmed by the team**.
+
+| ID | Area / Item | Status | Notes / Evidence |
+|---|---|---|---|
+| **PB-23** | Validated work-order status transitions | Done | Forward-only state machine (`DEF-04`, `d9f38bd`, `d696ff0`); declined order returns to `Open` (`245a708`) |
+| **PB-24** | Chat read-only after closure | Done | `POST` returns `403` on `Closed`, `GET` history stays `200` (`DEF-05`, `d9f38bd`) |
+| **PB-25** | Email notifications on order events | Partly done | Unified non-throwing helper with `EMAIL_ENABLED` implemented (`bca514a`); live end-to-end delivery NOT VERIFIED |
+| **PB-26** | Restrict CORS & require `JWT_SECRET` | Done | Explicit allow-list + startup exit outside `NODE_ENV=test` (`DEF-10`, `DEF-11`, `6d8fdd5`) |
+| **PB-27** | CI fails on test failure | Done | Strict test runners; Node upgraded to 22 (`2b45a2f`) |
+| **PB-28** | Trained AI classifier | Partly done | `clearflow-cv-v1.0` wired via Flask `/verify` with synthetic fixture tests (`0b0073e`); campus photo test still open |
+| **PB-29** | Workload forecaster connected | Done | Express `/api/analytics/predict` calls Flask `forecaster_v1` with `>=14` daily points (`04dd8b6`, `7a5168c`); React `/analytics` route redirect open (`DEF-19`) |
+| **PB-30** | Truthful PDFs & PKR currency | Done | Removed invented ISO/NTN/PRA/Meezan Bank/Treasury claims; `PKR/kg` (`DEF-08`, `DEF-09`, `c6fe46d`) |
+| **PB-31** | Auto-invoice on close & PDF retry | Done | Closing an order auto-creates a PKR invoice (`DEF-07`, `d9f38bd`) |
+| **PB-32** | Integration tests in CI | Partly done | Unified `npm test` runs Vitest + pytest; full live E2E script `npm run verify:phase4` runs locally |
+| **PB-33** | README, demo data, screenshots | Done | Updated `README.md`, `scripts/seed_demo.mjs`, `evidence/screenshots/` (visually inspected) |
+| **PB-34** | Remove master passwords & enable rate limiting | Done | All bypasses removed, 5-attempt `429` lockout enabled (`DEF-01`–`DEF-03`, `6d8fdd5`, `bdd71e2`) |
+| **PB-35** | Connect Express to Flask AI service | Done | Both `/verify` and `/predict` call Flask with 5s timeout + `source: "flask" \| "fallback"` (`d9f38bd`, `04dd8b6`) |
+| **PB-36** | Single work-order status enum | Done | 7-status `WORK_ORDER_STATUSES` shared across API, `schema.sql`, and `004_work_order_statuses.sql` (`DEF-12`) |
+| **PB-37** | Stories & tests for added features | Partly done | PB-40 & PB-41 tests added; marketplace/wallet APIs verified in `TC-18` |
+| **PB-38** | Database diagrams from `schema.sql` | Done | `docs/db/erd.mmd`, `erd.png`, `class_diagram.mmd`, `class_diagram.png`, `data_dictionary.md` (18 tables, 255 columns, 32 FKs) |
+| **PB-39** | Fix root `npm test` on Windows | Done | Cross-platform `scripts/run_tests.mjs` (`DEF-13`, `3d59172`) |
+| **PB-40** | Notifications reliable for all events (**8 pts — proposed, not confirmed by the team**) | In Review | 10 automated tests passed; live email delivery NOT VERIFIED |
+| **PB-41** | Field team registration with admin approval & CNIC (**13 pts — proposed, not confirmed by the team**) | In Review | 6 automated tests passed; private CNIC uploads & admin masking visually inspected |
+
+### Verification & Test Counts (Tests and Lint Separated)
+- **Server Unit Tests (`Vitest 3.2.7`):** **37 passed / 0 failed** (6 test files)
+- **AI Service Tests (`pytest 9.1.1`, Python 3.11.9 `.venv`):** **11 passed / 0 failed**
+- **Total Automated Tests:** **48 passed / 0 failed** (`npm test`, exit `0`)
+- **Client Lint (`oxlint`, static analysis — NOT a test):** **0 errors, 631 warnings** (135 files)
+- **Live API E2E (`npm run verify:phase4`):** **17 Pass / 0 Fail / 3 browser-only Not verified** (`TC-09` visual map screenshot `admin_05_live_map_reports.png`, `TC-19` `mobile_overflow.csv` 9/9 at 375 px, `TC-10` 30s GPS interval `NOT VERIFIED`)
+- **OpenAPI / Swagger (`/api-docs`):** **63 paths / 69 documented operations** out of **145** route handlers (`47.6%`)

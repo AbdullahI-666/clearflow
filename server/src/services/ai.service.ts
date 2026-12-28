@@ -1,4 +1,4 @@
-import { dbQuery } from '../config/db.js';
+import { dbQuery } from '../config/db.js'; import { env } from '../config/env.js';
 import { haversineDistance } from '../utils/haversine.js';
 import { DEFAULT_TEAMS_DATA } from '../controllers/team.controller.js';
 import { MOCK_WORK_ORDERS } from './workOrder.service.js';
@@ -10,7 +10,7 @@ export const WASTE_PROFILES: Record<string, {
   recyclabilityRate: number; // percentage (0-100)
   carbonFactor: number; // kg CO2e saved per kg recycled
   classification: 'Recyclable' | 'Hazardous/E-Waste' | 'Compostable' | 'Residual Waste';
-  unitValueOrFee: number; // positive = credit/rebate, negative = tipping fee ($/kg)
+  unitValueOrFee: number; // positive = credit/rebate, negative = tipping fee (PKR/kg)
   handlingNotes: string;
 }> = {
   'Desktop Computer / Monitor': {
@@ -115,7 +115,44 @@ export const verifyServiceQuality = async (
   }
 
   // Execute real libvips vision pipeline
-  const visionResult = await performAiQualityVerification(beforeUrl, afterUrl, threshold);
+  // Call Flask ai-service /verify with 5s timeout, safe fallback to Express libvips
+  let visionResult: any = null;
+  if (beforeUrl && afterUrl) {
+    try {
+      const flaskRes = await fetch(`${env.AI_SERVICE_URL}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ before_url: beforeUrl, after_url: afterUrl }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (flaskRes.ok) {
+        const fd: any = await flaskRes.json();
+        if (fd && typeof fd.result === 'string' && typeof fd.confidenceScore === 'number') {
+          console.log(`[AI Verify] source=flask (${env.AI_SERVICE_URL}/verify) -> ${fd.result} (confidence=${fd.confidenceScore})`);
+          visionResult = {
+            confidenceScore: fd.confidenceScore,
+            result: fd.result,
+            modelVersion: fd.modelVersion || 'clearflow-cv-v1.0',
+            processingTimeMs: fd.processingTimeMs || 0,
+            verifiedAt: new Date().toISOString(),
+            metrics: fd.details || {},
+            fraudAnalysis: { duplicate: Boolean(fd.details?.duplicate) },
+            qualityAssessment: { cleanProbability: fd.cleanProbability ?? fd.confidenceScore },
+            findings: fd.details?.reason ? [fd.details.reason] : [],
+            serviceRecommendation: fd.details?.reason || '',
+            source: 'flask' as const,
+          };
+        }
+      }
+    } catch (flaskErr: any) {
+      console.warn(`[AI Verify] source=fallback reason=${flaskErr?.message || 'flask_error'}`);
+    }
+  }
+  if (!visionResult) {
+    console.log('[AI Verify] source=fallback (Express libvips)');
+    const fallbackResult = await performAiQualityVerification(beforeUrl, afterUrl, threshold);
+    visionResult = { ...fallbackResult, source: 'fallback' as const };
+  }
   const nextStatus = visionResult.result === 'Pass' ? 'PendingReview' : 'Flagged';
 
   // Persist to Supabase PostgreSQL
@@ -189,6 +226,24 @@ export const generateWorkloadForecast = async () => {
     }
   } catch (err) {}
 
+  // In-memory aggregation when DB has no rows (enables seeded >=14-day history -> forecaster_v1)
+  if (dailyHistory.length < 14 && Array.isArray(MOCK_WORK_ORDERS) && MOCK_WORK_ORDERS.length > 0) {
+    const cutoff = Date.now() - 45 * 86400000;
+    const byDay = new Map<string, number>();
+    for (const wo of MOCK_WORK_ORDERS) {
+      const ts = new Date((wo as any).createdAt || Date.now()).getTime();
+      if (!Number.isFinite(ts) || ts < cutoff) continue;
+      const dayKey = new Date(ts).toISOString().slice(0, 10);
+      byDay.set(dayKey, (byDay.get(dayKey) || 0) + 1);
+    }
+    const aggregated = [...byDay.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, count]) => ({ date, count }));
+    if (aggregated.length > dailyHistory.length) {
+      dailyHistory = aggregated;
+    }
+  }
+
   if (dailyHistory.length < 5) {
     // Realistic fallback baseline
     dailyHistory = [
@@ -202,6 +257,47 @@ export const generateWorkloadForecast = async () => {
     ];
   }
 
+  // Attempt Flask ai-service /predict first (5s timeout)
+  try {
+    const flaskRes = await fetch(`${env.AI_SERVICE_URL}/predict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ history: dailyHistory }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (flaskRes.ok) {
+      const fd: any = await flaskRes.json();
+      if (fd && Array.isArray(fd.forecast) && fd.forecast.length > 0) {
+        console.log(`[AI Predict] source=flask (${env.AI_SERVICE_URL}/predict) method=${fd.method || 'unknown'} days=${fd.forecast.length}`);
+        const enrichedForecast = fd.forecast.map((d: any) => ({
+          date: d.date,
+          dayOfWeek: d.dayOfWeek,
+          predictedRequests: d.predictedRequests,
+          recommendedStaff: d.recommendedStaff,
+          confidence: d.confidence ?? fd.overallConfidence ?? 0.85,
+          categoryDemand: d.categoryDemand || {
+            Cleaning: Math.round(d.predictedRequests * 0.38),
+            'Electrical Repair': Math.round(d.predictedRequests * 0.26),
+            Plumbing: Math.round(d.predictedRequests * 0.20),
+            'Waste & Recycling': Math.round(d.predictedRequests * 0.16),
+          },
+        }));
+        return {
+          forecast: enrichedForecast,
+          model: `${fd.modelVersion || 'clearflow-forecaster-v1.0'} (${fd.method || 'flask'})`,
+          method: fd.method || 'flask',
+          overallConfidence: fd.overallConfidence ?? 0.85,
+          historicalDataPoints: fd.dataPointsUsed ?? dailyHistory.length,
+          source: 'flask' as const,
+          generatedAt: new Date(),
+        };
+      }
+    }
+  } catch (flaskErr: any) {
+    console.warn(`[AI Predict] source=fallback reason=${flaskErr?.message || 'flask_error'}`);
+  }
+
+  console.log('[AI Predict] source=fallback (Express linear regression)');
   // Linear Regression Feature Extraction: X = day index, Y = incident count
   const n = dailyHistory.length;
   let sumX = 0;
@@ -263,11 +359,12 @@ export const generateWorkloadForecast = async () => {
 
   return {
     forecast,
-    model: 'scikit-learn Linear Regression (7-Day Rolling Workload Predictor)',
+    model: 'Internal Linear Regression Fallback (Express 7-Day Rolling Workload Predictor)',
     overallConfidence: 0.88,
     historicalDataPoints: n,
     slope: Math.round(slope * 100) / 100,
     intercept: Math.round(intercept * 100) / 100,
+    source: 'fallback' as const,
     generatedAt: new Date(),
   };
 };

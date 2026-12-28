@@ -154,7 +154,7 @@ async function run() {
   await post('/api/auth/register', {
     name: 'Device Tester',
     email: userEmail,
-    password: 'Password123!',
+    password: (process.env.DEMO_PASSWORD || ''),
     role: 'Client',
   });
   await post('/api/auth/instant-activate', { email: userEmail });
@@ -164,7 +164,7 @@ async function run() {
   // Login without Remember Me -> requires2FA = true
   const l1 = await post('/api/auth/login', {
     email: userEmail,
-    password: 'Password123!',
+    password: (process.env.DEMO_PASSWORD || ''),
     rememberMe: false,
     deviceId,
   });
@@ -175,7 +175,7 @@ async function run() {
   // Login with Remember Me (first time) -> requires2FA = true
   const l2 = await post('/api/auth/login', {
     email: userEmail,
-    password: 'Password123!',
+    password: (process.env.DEMO_PASSWORD || ''),
     rememberMe: true,
     deviceId,
   });
@@ -196,7 +196,7 @@ async function run() {
   // Subsequent login with Remember Me on same device -> direct login!
   const l3 = await post('/api/auth/login', {
     email: userEmail,
-    password: 'Password123!',
+    password: (process.env.DEMO_PASSWORD || ''),
     rememberMe: true,
     deviceId,
   });
@@ -207,7 +207,7 @@ async function run() {
   // Subsequent login on same device with Remember Me UNCHECKED -> must still ask!
   const l4 = await post('/api/auth/login', {
     email: userEmail,
-    password: 'Password123!',
+    password: (process.env.DEMO_PASSWORD || ''),
     rememberMe: false,
     deviceId,
   });

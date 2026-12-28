@@ -54,7 +54,7 @@ async function run() {
   console.log('--- 1. Testing Default Admin (admin@clearflow.com) ---');
   const res1 = await request('/auth/login', 'POST', {
     email: 'admin@clearflow.com',
-    password: 'Admin@123',
+    password: (process.env.DEMO_PASSWORD || ''),
     role: 'Admin',
   });
   assert(res1.status === 200, 'Default Admin logged in successfully with HTTP 200');
@@ -165,14 +165,14 @@ async function run() {
   console.log('\n--- 8. Testing Client & Field Team Non-interference ---');
   const clientLogin = await request('/auth/login', 'POST', {
     email: 'client@clearflow.com',
-    password: 'Demo@123',
+    password: (process.env.DEMO_PASSWORD || ''),
   });
   assert(clientLogin.status === 200, 'Existing Client login unaffected (HTTP 200)');
   assert(clientLogin.data?.data?.user?.role === 'Client', 'Client role remains "Client"');
 
   const fieldLogin = await request('/auth/login', 'POST', {
     email: 'field@clearflow.com',
-    password: 'Demo@123',
+    password: (process.env.DEMO_PASSWORD || ''),
   });
   assert(fieldLogin.status === 200, 'Existing Field Team login unaffected (HTTP 200)');
   assert(fieldLogin.data?.data?.user?.role === 'FieldTeam', 'Field Team role remains "FieldTeam"');

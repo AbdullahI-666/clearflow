@@ -204,6 +204,26 @@ def test_predict_insufficient_data(client):
         assert item['confidence'] == 0.0
 
 
+def test_fixtures_distinct_and_identical(client):
+    import base64
+    from pathlib import Path
+    fix_dir = Path(__file__).parent / "fixtures"
+    before_uri = "data:image/png;base64," + base64.b64encode((fix_dir / "before_dirty.png").read_bytes()).decode()
+    after_uri = "data:image/png;base64," + base64.b64encode((fix_dir / "after_clean.png").read_bytes()).decode()
+
+    res_distinct = client.post("/verify", json={"before_url": before_uri, "after_url": after_uri})
+    assert res_distinct.status_code == 200
+    d1 = res_distinct.get_json()
+    assert d1["result"] == "Pass"
+    assert d1["details"]["duplicate"] is False
+
+    res_dup = client.post("/verify", json={"before_url": after_uri, "after_url": after_uri})
+    assert res_dup.status_code == 200
+    d2 = res_dup.get_json()
+    assert d2["result"] == "Fail"
+    assert d2["details"]["duplicate"] is True
+
+
 def test_predict_deterministic_and_forecaster_v1(client):
     """Test POST /predict with 14+ days uses forecaster_v1 and is completely deterministic."""
     history = [

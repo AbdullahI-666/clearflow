@@ -40,7 +40,7 @@ async function run() {
   console.log('--- TEST 1: Admin 1 Primary Administrator Visibility ---');
   const login1 = await request('/auth/login', 'POST', {
     email: 'admin@clearflow.com',
-    password: 'Admin@123',
+    password: (process.env.DEMO_PASSWORD || ''),
     role: 'Admin',
   });
   assert(login1.status === 200, 'Admin 1 logs in successfully (HTTP 200)');
@@ -162,9 +162,9 @@ async function run() {
   }, token1);
   assert(wrongAdminDelete.status === 403, 'Deletion of Admin 3 using Admin 2 password rejected with HTTP 403 Forbidden');
 
-  // Attempt with valid Primary Administrator password (Admin@123)
+  // Attempt with valid Primary Administrator password ([REDACTED])
   const goodDelete = await request('/users/65f000000000000000000012', 'DELETE', {
-    adminPassword: 'Admin@123',
+    adminPassword: (process.env.DEMO_PASSWORD || ''),
   }, token1);
   assert(goodDelete.status === 200, 'Deletion of Admin 3 using verified Primary Admin password succeeds (HTTP 200)');
 

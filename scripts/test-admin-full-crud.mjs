@@ -36,7 +36,7 @@ async function run() {
   // 1. Admin Login
   const loginRes = await request('POST', '/api/auth/login', {
     email: 'admin@clearflow.com',
-    password: 'Admin@123',
+    password: (process.env.DEMO_PASSWORD || ''),
   });
   const token = loginRes.data?.data?.token || loginRes.data?.data?.accessToken || loginRes.data?.token;
   if (loginRes.status !== 200 || !token) {
@@ -58,7 +58,7 @@ async function run() {
   const createUser = await request('POST', '/api/users', {
     name: 'CRUD Test Client',
     email: testUserEmail,
-    password: 'password123',
+    password: (process.env.DEMO_PASSWORD || ''),
     role: 'Client',
     phone: '+92 321 9998888',
     city: 'Lahore',

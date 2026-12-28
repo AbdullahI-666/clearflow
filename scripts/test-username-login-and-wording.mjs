@@ -25,7 +25,7 @@ async function run() {
   try {
     const adminEmailRes = await postJson('/auth/login', {
       email: 'ahsankhalid9768@gmail.com',
-      password: 'password123',
+      password: (process.env.DEMO_PASSWORD || ''),
       selectedRole: 'admin',
       rememberMe: false,
     });
@@ -43,7 +43,7 @@ async function run() {
   try {
     const adminUserRes = await postJson('/auth/login', {
       email: 'Ahsan',
-      password: 'password123',
+      password: (process.env.DEMO_PASSWORD || ''),
       selectedRole: 'admin',
       rememberMe: false,
     });
@@ -60,7 +60,7 @@ async function run() {
   console.log('\n[3] Registering Test Client with Name "SaraTest"...');
   const clientEmail = `saratest.${Date.now()}@clearflow.com`;
   const clientName = `SaraTest${Date.now().toString().slice(-4)}`;
-  const clientPassword = 'password123';
+  const clientPassword = (process.env.DEMO_PASSWORD || '');
 
   let clientRegisterRes;
   try {

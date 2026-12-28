@@ -125,7 +125,7 @@ async function runAudit() {
   try {
     const res = await apiFetch('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'admin@clearflow.com', password: 'Admin@123' }),
+      body: JSON.stringify({ email: 'admin@clearflow.com', password: (process.env.DEMO_PASSWORD || '') }),
     });
     adminToken = res.data?.data?.token || res.data?.token || '';
     recordTest('Authentication', 'Admin User Login (/api/auth/login)', adminToken ? 'PASS' : 'FAIL', `User: ${res.data?.data?.user?.name || 'Abdullah'}`, Date.now() - tAuthAdmin);
@@ -138,7 +138,7 @@ async function runAudit() {
   try {
     const res = await apiFetch('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'client@clearflow.com', password: 'Demo@123' }),
+      body: JSON.stringify({ email: 'client@clearflow.com', password: (process.env.DEMO_PASSWORD || '') }),
     });
     clientToken = res.data?.data?.token || res.data?.token || '';
     recordTest('Authentication', 'Client User Login (/api/auth/login)', clientToken ? 'PASS' : 'FAIL', `User: ${res.data?.data?.user?.name || 'Hassan'}`, Date.now() - tAuthClient);
@@ -151,7 +151,7 @@ async function runAudit() {
   try {
     const res = await apiFetch('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'field@clearflow.com', password: 'Demo@123' }),
+      body: JSON.stringify({ email: 'field@clearflow.com', password: (process.env.DEMO_PASSWORD || '') }),
     });
     fieldToken = res.data?.data?.token || res.data?.token || '';
     recordTest('Authentication', 'Field Team User Login (/api/auth/login)', fieldToken ? 'PASS' : 'FAIL', `User: ${res.data?.data?.user?.name || 'Ahsan'}`, Date.now() - tAuthField);

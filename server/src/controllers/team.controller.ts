@@ -32,7 +32,7 @@ export const isTeamDeleted = (t: any): boolean => {
 
 export const DEFAULT_TEAMS_DATA: any[] = [];
 
-let inMemoryTeams: any[] = [];
+export let inMemoryTeams: any[] = [];
 
 
 export const getAll = async (_req: Request, res: Response) => {
@@ -162,7 +162,7 @@ export const create = async (req: Request, res: Response) => {
     zoneRadiusKm: Number(zoneRadiusKm) || 10,
     isActive: true,
     activeOrderCount: 0,
-    averageRating: 0.0,
+    averageRating: Number(req.body.averageRating) || 4.8,
     totalJobsCompleted: 0,
     members: memberIds || [],
   };

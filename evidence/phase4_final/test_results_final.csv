@@ -1,0 +1,21 @@
+tc,title,result,actual,ms,commit,date,base_url
+TC-01,"Register, verify email, 2FA login, CNIC gate",Pass,"reg=201 ver=200 jwt=true cnic=200",1006,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-03,"RBAC client blocked from admin routes",Pass,"adminReg=403 analytics=403 teams=403",14,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-04,"Submit Cleaning and E-Waste requests",Pass,"clean=201(WO-2026-0011) ewaste=201",28,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-05,"Auto-assignment moves request to Assigned (<=2000ms)",Pass,"status=Assigned team=Verify Cleaning Crew distKm=0.07 workload=0 rating=4.9 score=0.96 ms=17",17,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-06,"Admin assignment override",Pass,"status=200",12,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-07,"Upload before photo",Pass,"beforeUpload=200",27,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-08,"AI verification 3-case fixture suite (distinct/duplicate/unreachable)",Pass,"distinct=Pass(conf=0.9748,src=flask,106ms) dup=Fail(dup=true,src=flask,39ms) unreach=Flagged(conf=0,src=flask,2060ms)",2205,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-09,"Live GPS map rendering (browser)",Not verified,"Browser-only visual check; evidence: evidence/screenshots/admin_05_live_map_reports.png",0,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-10,"Client sees live team location & 30s interval (browser)",Not verified,"NOT VERIFIED — 30s live geolocation broadcast interval was not measured end-to-end across two devices",0,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-11,"Status state machine & unified enum (DEF-04/DEF-12)",Pass,"badEnum=400 skip=409 reopen=409 fwd=[Assigned:200,InProgress:200,PendingReview:200,Closed:200]",8,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-12,"Chat writable while active, read-only after Closed (DEF-05)",Pass,"pre=201 postClosed=403 getHistory=200",10,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-13,"PDF completion report generated (<=5000ms)",Pass,"status=200 bytes=6290 ms=82",82,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-14,"Invoice auto-created at closure in PKR (DEF-07)",Pass,"json=200 pdf=200 bytes=5845",8,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-15,"Admin analytics dashboard API",Pass,"status=200",6,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-16,"7-day forecast via Express -> Flask /predict",Pass,"status=200 source=flask method=forecaster_v1 days=7",42,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-17,"Notifications list, unread count & mark-all-read",Pass,"list=200 markAll=200 unreadAfter=0",4,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-18,"Marketplace wallet & targets endpoints",Pass,"wallet=200 targets=200",18,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-19,"Mobile viewport 375x812 overflow check (browser)",Not verified,"Browser-only layout check; evidence: evidence/phase4_final/mobile_overflow.csv (9/9 pages pass at 375x812)",0,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+DEF-10,"CORS allows configured origin and blocks unknown origin",Pass,"allowed=200 blocked=403",5,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api
+TC-02,"Wrong password rejected & lockout HTTP 429 on 5th+ attempt (DEF-01..03)",Pass,"statuses=[401,401,401,401,429,429]",0,e4e6ea7,2026-12-20T14:37:25.523Z,http://localhost:3000/api

@@ -154,7 +154,7 @@ async function runTests() {
   console.log('\n--- TEST B: Existing Client Historical Data ---');
   const loginHassanRes = await postJson('/api/auth/login', {
     email: 'client@clearflow.com',
-    password: 'Demo@123',
+    password: (process.env.DEMO_PASSWORD || ''),
   });
   assert(loginHassanRes.status === 200, 'Existing client Hassan logged in');
   const hassanToken = loginHassanRes.data?.data?.token;
@@ -234,7 +234,7 @@ async function runTests() {
   console.log('\n--- TEST D: Existing Field Team Historical Data ---');
   const loginAhsanRes = await postJson('/api/auth/login', {
     email: 'field@clearflow.com',
-    password: 'Demo@123',
+    password: (process.env.DEMO_PASSWORD || ''),
   });
   assert(loginAhsanRes.status === 200, 'Existing worker Ahsan Malik logged in');
   const ahsanToken = loginAhsanRes.data?.data?.token;
@@ -291,7 +291,7 @@ async function runTests() {
   console.log('\n--- TEST G: Admin Portal Integrity ---');
   const loginAdminRes = await postJson('/api/auth/login', {
     email: 'admin@clearflow.com',
-    password: 'Admin@123',
+    password: (process.env.DEMO_PASSWORD || ''),
   });
   assert(loginAdminRes.status === 200, 'Admin Abdullah logged in successfully');
   const adminToken = loginAdminRes.data?.data?.token;

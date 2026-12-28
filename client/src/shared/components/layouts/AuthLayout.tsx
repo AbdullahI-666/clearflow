@@ -51,7 +51,7 @@ export const AuthLayout = () => {
       {/* Dark tint overlays */}
       <div className={cn("fixed inset-0 z-0 bg-radial pointer-events-none transition-all duration-500", theme.vignette)} />
       <div className={cn("fixed inset-0 z-0 bg-gradient-to-b pointer-events-none transition-all duration-500", theme.gradient)} />
-      <div className={cn("fixed top-0 left-1/2 transform -translate-x-1/2 w-[110vh] h-[50vh] rounded-b-[50%] blur-[90px] pointer-events-none transition-all duration-500", theme.topGlow)} />
+      <div className={cn("fixed top-0 left-1/2 transform -translate-x-1/2 w-[110vh] max-w-full h-[50vh] rounded-b-[50%] blur-[90px] pointer-events-none transition-all duration-500", theme.topGlow)} />
 
       <div className="relative z-10 w-full max-w-[520px] mx-auto my-auto py-4 sm:py-8 flex items-center justify-center">
         <Outlet />

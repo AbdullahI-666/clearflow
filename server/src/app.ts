@@ -6,9 +6,10 @@ import helmet from 'helmet';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './config/swagger.js';
-import { ENV } from './config/env.js';
+import { env } from './config/env.js';
 import { generalLimiter } from './middleware/rateLimiter.middleware.js';
 import { errorHandler } from './middleware/error.middleware.js';
+import { ApiError } from './utils/ApiError.js';
 
 import authRoutes from './routes/auth.routes.js';
 import workOrderRoutes from './routes/workOrder.routes.js';
@@ -40,7 +41,14 @@ const clientDistPath = possibleDistPaths.find(p => fs.existsSync(path.join(p, 'i
 const app = express();
 app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
-app.use(cors({ origin: ENV.CORS_ORIGIN || '*' }));
+const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new ApiError(403, `CORS policy: Origin '${origin}' is not allowed`));
+  },
+}));
 app.use(generalLimiter);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));

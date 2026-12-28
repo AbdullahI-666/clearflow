@@ -1,0 +1,25 @@
+suite,feature,framework,tests_run,passed,failed,notes
+server-unit,GPS / Haversine,Vitest 3.2.7,2,2,0,server/tests/unit/haversine.test.ts passed (cd server && npm test; 21.69s total suite)
+server-unit,AI Vision (Express),Vitest 3.2.7,5,5,0,server/tests/unit/vision.test.ts passed
+server-unit,Notifications,Vitest 3.2.7,10,10,0,server/tests/unit/notifications.test.ts passed (PB-40)
+server-unit,RBAC / Field Team Registration,Vitest 3.2.7,6,6,0,server/tests/unit/fieldTeamRegistration.test.ts passed (PB-41)
+ai-service-unit,AI Classifier & Forecaster,pytest 9.1.1,10,10,0,ai-service/.venv/Scripts/python.exe -m pytest -v ai-service/tests/ passed in 34.16s
+root-npm-test,AI Classifier & Forecaster,npm + pytest,10,0,0,"Root npm test ran server Vitest (23 passed) then failed on global Python 3.14.7 with ModuleNotFoundError: No module named 'joblib' (exit 1)"
+client-unit,Client UI,None,0,0,0,client/package.json has no test script or Vitest dependency
+integration-legacy,Authentication,Node script (test_auth_f01_f05.cjs),5,2,3,"Exited 0 with misleading banner; Demo Roles returned Admin 403 / Client 404 / FieldTeam 404; Forgot Password returned 404"
+integration-legacy,Work orders,Node script (test_client_f06_f11.cjs),6,0,6,"Exited 0 with unhandled TypeError on undefined._id; Client Token Acquired: false; 401 Unauthorized"
+integration-legacy,Assignment & Execution,Node script (test_fieldteam_f12_f18.cjs),7,4,3,"Exited 0 with misleading banner; F-16, F-17, F-18 failed with 401"
+integration-legacy,Admin & Analytics,Node script (test_admin_f19_f28.cjs),10,0,10,"Exited 1; 403 Maximum 2 administrator accounts already registered in ClearFlow"
+integration-legacy,AI classifier & PDF,Node script (test_ai_f29_f33.cjs),5,0,5,"Exited 1; Auth failed: Could not acquire tokens"
+integration-legacy,Chat & Security,Node script (test_realtime_pdf_security_f34_f39.cjs),6,0,6,"Exited 1; Auth failed"
+live-api-e2e,Authentication,Node fetch (TC-01..TC-02),2,1,1,TC-01 passed (201/200/200); TC-02 failed in-memory lockout (6 bad passwords returned 401, never 429)
+live-api-e2e,RBAC,Node fetch (TC-03),1,1,0,Client blocked from /admin/field-team-registrations (403), /analytics (403), POST /teams (403)
+live-api-e2e,Work orders & Assignment,Node fetch (TC-04..TC-05/TC-11),3,2,1,Cleaning WO-2026-0011 (201, 13ms) and E-Waste WO-2026-0012 (201) created; TC-11 failed (Closed -> Open returned 200)
+live-api-e2e,Chat,Node fetch (TC-12),1,0,1,POST /chat/WO-2026-0011 on Closed order returned 201 (chatSaved: true) instead of blocking
+live-api-e2e,PDF and invoice,Node fetch (TC-13..TC-14),2,1,1,TC-13 PDF generated in 436ms (6351 bytes, %PDF); TC-14 invoice GET /reports/WO-2026-0011/invoice returned 404
+live-api-e2e,AI classifier,Node fetch to Flask :5001 (TC-08),3,3,0,"Distinct dirty->clean Pass (cleanProbability 0.9748, changeScore 0.6715, 383ms); duplicate Fail (duplicate: true, 51ms); bad URL Flagged (2037ms)"
+live-api-e2e,AI forecaster,Node fetch to Flask :5001 + Express (TC-16),2,2,0,"Flask /predict returned forecaster_v1 (7 days, overallConfidence 0.85); Express /api/analytics/predict returned 200 (7 days, internal linear slope/intercept)"
+live-api-e2e,Analytics,Node fetch (TC-15),1,1,0,Admin GET /api/analytics returned 200 (kpis, categoryMix, orderVolume)
+live-api-e2e,Notifications,Node fetch (TC-17),1,1,0,GET /notifications (200, 4ms, unread 4), PATCH /notifications/read-all (200, unread 0)
+live-api-e2e,Marketplace & Wallet,Node fetch (TC-18),1,1,0,GET /marketplace/wallet (200) and GET /marketplace/targets (200)
+live-api-e2e,GPS,Node fetch (TC-09..TC-10),1,1,0,Admin GET /api/tracking/active returned 200 (success: true); browser map rendering NOT VERIFIED
