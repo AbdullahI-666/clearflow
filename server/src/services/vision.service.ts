@@ -14,7 +14,7 @@ export interface FraudAnalysis {
   identicalImage: boolean;
   hashDifference: number;
   fraudAlert: boolean;
-  status: 'Passed' | 'Suspected Fraud' | 'Duplicate Rejected';
+  status: 'Passed' | 'Suspected Fraud' | 'Duplicate Rejected' | 'Manual Review Required';
 }
 
 export interface QualityAssessment {
@@ -22,7 +22,7 @@ export interface QualityAssessment {
   afterClarity: number;
   blurDetected: boolean;
   adequateLighting: boolean;
-  qualityRating: 'High' | 'Good' | 'Moderate' | 'Degraded';
+  qualityRating: 'High' | 'Good' | 'Moderate' | 'Degraded' | 'Unverified';
 }
 
 export interface AiVisionAnalysisResult {
