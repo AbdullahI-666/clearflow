@@ -61,19 +61,8 @@ Run one of these on **your own computer**, copy the output directly into Render 
    - If you see any legacy values outside `('Open','Assigned','InProgress','PendingReview','Closed','Flagged','Cancelled')` (for example `Completed` or `PendingClientConfirmation`), migrate them first inside the SQL Editor after reviewing them (e.g., `UPDATE work_orders SET status = 'Closed' WHERE status = 'Completed';`).
 5. Copy the entire contents of `server/src/config/migrations/004_work_order_statuses.sql` from this repository:
    ```sql
-   DO $$
-   DECLARE
-     con_name text;
-   BEGIN
-     SELECT c.conname INTO con_name
-     FROM pg_constraint c
-     JOIN pg_class t ON c.conrelid = t.oid
-     WHERE t.relname = 'work_orders' AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE '%status%';
-
-     IF con_name IS NOT NULL THEN
-       EXECUTE format('ALTER TABLE work_orders DROP CONSTRAINT %I', con_name);
-     END IF;
-   END $$;
+   ALTER TABLE work_orders
+     DROP CONSTRAINT IF EXISTS work_orders_status_check;
 
    ALTER TABLE work_orders
      ADD CONSTRAINT work_orders_status_check
