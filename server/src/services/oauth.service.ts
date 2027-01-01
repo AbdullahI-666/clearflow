@@ -143,10 +143,13 @@ export const getGoogleAuthUrl = (
   clientOrigin?: string
 ): { url: string; state: string; isConfigured: boolean; redirectUri: string } => {
   const state = generateOAuthState(role, mode);
-  const clientId = env.GOOGLE_CLIENT_ID?.trim();
+  const clientId = getOAuthEnv('GOOGLE_CLIENT_ID');
+  const clientSecret = getOAuthEnv('GOOGLE_CLIENT_SECRET');
+  const explicitRedirect = getOAuthEnv('GOOGLE_REDIRECT_URI');
   const isLocal = Boolean(clientOrigin && (clientOrigin.includes('localhost') || clientOrigin.includes('127.0.0.1')));
-  const defaultRedirect = clientOrigin ? `${clientOrigin}/auth/callback/google` : 'http://localhost:3000/auth/callback/google';
-  const redirectUri = isLocal ? defaultRedirect : (env.GOOGLE_REDIRECT_URI || defaultRedirect);
+  const cleanOrigin = (clientOrigin || '').replace(/\/$/, '');
+  const defaultRedirect = cleanOrigin ? `${cleanOrigin}/auth/callback/google` : 'http://localhost:5173/auth/callback/google';
+  const redirectUri = isLocal ? defaultRedirect : (explicitRedirect || defaultRedirect);
 
   const params = new URLSearchParams({
     client_id: clientId || 'GOOGLE_CLIENT_ID_REQUIRED',
@@ -167,8 +170,8 @@ export const getGoogleAuthUrl = (
     clientId &&
     !clientId.includes('REQUIRED') &&
     clientId.length > 10 &&
-    env.GOOGLE_CLIENT_SECRET &&
-    env.GOOGLE_CLIENT_SECRET.trim().length > 5
+    clientSecret &&
+    clientSecret.length > 5
   );
 
   const url = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
@@ -189,10 +192,12 @@ export const getAppleAuthUrl = (
   clientOrigin?: string
 ): { url: string; state: string; isConfigured: boolean; redirectUri: string } => {
   const state = generateOAuthState(role, mode);
-  const clientId = env.APPLE_CLIENT_ID?.trim() || 'com.clearflow.app.web';
+  const clientId = getOAuthEnv('APPLE_CLIENT_ID') || 'com.clearflow.app.web';
+  const explicitRedirect = getOAuthEnv('APPLE_REDIRECT_URI');
   const isLocal = Boolean(clientOrigin && (clientOrigin.includes('localhost') || clientOrigin.includes('127.0.0.1')));
-  const defaultRedirect = clientOrigin ? `${clientOrigin}/auth/callback/apple` : 'http://localhost:3000/auth/callback/apple';
-  const redirectUri = isLocal ? defaultRedirect : (env.APPLE_REDIRECT_URI || defaultRedirect);
+  const cleanOrigin = (clientOrigin || '').replace(/\/$/, '');
+  const defaultRedirect = cleanOrigin ? `${cleanOrigin}/auth/callback/apple` : 'http://localhost:5173/auth/callback/apple';
+  const redirectUri = isLocal ? defaultRedirect : (explicitRedirect || defaultRedirect);
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -203,15 +208,7 @@ export const getAppleAuthUrl = (
     state,
   });
 
-  const isConfigured = Boolean(
-    env.APPLE_CLIENT_ID &&
-    env.APPLE_CLIENT_ID !== 'com.clearflow.app.web' &&
-    env.APPLE_CLIENT_ID !== 'com.clearflow.web' &&
-    env.APPLE_TEAM_ID &&
-    env.APPLE_TEAM_ID.trim().length > 3 &&
-    env.APPLE_KEY_ID &&
-    env.APPLE_PRIVATE_KEY
-  );
+  const isConfigured = isAppleConfigured();
 
   const url = `https://appleid.apple.com/auth/authorize?${params.toString()}`;
   return {
@@ -240,9 +237,9 @@ export const exchangeAndVerifyGoogleCode = async (
 }> => {
   const stateData = verifyOAuthState(state);
 
-  const clientId = env.GOOGLE_CLIENT_ID?.trim();
-  const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
-  const redirectUri = redirectUriParam || env.GOOGLE_REDIRECT_URI || 'http://localhost:3000/auth/callback/google';
+  const clientId = getOAuthEnv('GOOGLE_CLIENT_ID');
+  const clientSecret = getOAuthEnv('GOOGLE_CLIENT_SECRET');
+  const redirectUri = redirectUriParam || getOAuthEnv('GOOGLE_REDIRECT_URI') || 'http://localhost:5173/auth/callback/google';
 
   // If live credentials are fully configured in server/.env, perform standard Google Token Exchange
   if (clientId && clientSecret && !clientId.includes('REQUIRED')) {
@@ -347,7 +344,9 @@ export const verifyAppleIdToken = async (
   mode: 'signin' | 'register';
 }> => {
   const stateData = verifyOAuthState(state);
-  const clientId = env.APPLE_CLIENT_ID?.trim();
+  const clientId = getOAuthEnv('APPLE_CLIENT_ID');
+  const teamId = getOAuthEnv('APPLE_TEAM_ID');
+  const keyId = getOAuthEnv('APPLE_KEY_ID');
 
   // Development stage verification for Apple testing
   if (idToken.startsWith('demo_apple_') || idToken.startsWith('dev_')) {
@@ -377,7 +376,7 @@ export const verifyAppleIdToken = async (
   }
 
   // If live credentials are configured, verify Apple's cryptographic signature
-  if (clientId && clientId !== 'com.clearflow.app.web' && env.APPLE_TEAM_ID && env.APPLE_KEY_ID) {
+  if (clientId && clientId !== 'com.clearflow.app.web' && teamId && keyId) {
     const { payload } = await jwtVerify(idToken, APPLE_JWKS, {
       issuer: 'https://appleid.apple.com',
       audience: clientId,
